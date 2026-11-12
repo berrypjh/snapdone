@@ -3,6 +3,7 @@ import { DataTable } from '@berrypjh/devhub-ui';
 import type {
   CaseResult,
   ClassificationQuality,
+  ImageTypingQuality,
   TextQuality,
   TranslationQuality,
   TrialQuality,
@@ -272,6 +273,53 @@ function TranslationInsights({
   );
 }
 
+/** 유형마다 맞힌 몫과 경계 혼동. 실패 · 계약 오류 · 미실행은 숨기지 않고 센다. */
+function ImageTypingInsights({ q, variantId }: { q: ImageTypingQuality; variantId: string }) {
+  return (
+    <>
+      <p className="typo-caption-small text-text-light tabular-nums">
+        고른 case {q.selected} · 실행 {q.attempted} · 계약 안의 답 {q.validPredictions} · 맞힘{' '}
+        {q.correct} · 계약 오류 {q.contractErrors} · 호출 실패 {q.callFailures} · adapter 미지원{' '}
+        {q.unsupported} · 미실행 {q.notRun}
+      </p>
+      <Heading>유형별 정확도 · precision · F1</Heading>
+      <DataTable
+        caption={`${variantId} 유형별`}
+        headers={['유형', '정답 수', '맞힘', '정확도', '이 유형으로 답함', 'precision', 'F1']}
+      >
+        {q.labels.map((label) => {
+          const t = q.types[label];
+          return (
+            <tr key={label}>
+              <th scope="row" className="devhub-code">
+                {label}
+              </th>
+              <td className="tabular-nums">{t.support}</td>
+              <td className="tabular-nums">{t.correct}</td>
+              <td>
+                <ValueBar measure={t.accuracy} unit="rate" />
+              </td>
+              <td className="tabular-nums">{t.predicted}</td>
+              <td>
+                <ValueBar measure={t.precision} unit="rate" />
+              </td>
+              <td>
+                <ValueBar measure={t.f1} unit="rate" />
+              </td>
+            </tr>
+          );
+        })}
+      </DataTable>
+      <Heading>유형 confusion</Heading>
+      <ConfusionMatrix
+        matrix={confusionMatrix(q)}
+        caption={`${variantId} 유형 confusion — 줄은 정답, 칸은 답. ${INVALID_LABEL}은 계약 안의 답 없음`}
+      />
+      <p className="typo-caption-small text-text-light">{q.denominators}</p>
+    </>
+  );
+}
+
 export function TaskInsights({
   trial,
   cases,
@@ -288,6 +336,8 @@ export function TaskInsights({
       return <ClassificationInsights q={trial.quality} variantId={variantId} />;
     case 'text-extraction':
       return <TextInsights q={trial.quality} cases={cases} variantId={variantId} />;
+    case 'image-typing':
+      return <ImageTypingInsights q={trial.quality} variantId={variantId} />;
     case 'translation':
       return (
         <TranslationInsights

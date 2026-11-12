@@ -23,6 +23,7 @@ const RUNS: { dir: string; task: Task }[] = [
   { dir: `${TESTDATA}/artifacts/replay-golden`, task: 'image-classification' },
   { dir: `${TESTDATA}/artifacts/text-golden`, task: 'text-extraction' },
   { dir: `${TESTDATA}/artifacts/translation-golden`, task: 'translation' },
+  { dir: `${TESTDATA}/artifacts/typing-golden`, task: 'image-typing' },
 ];
 const COMPARISON = `${TESTDATA}/comparisons/replay-pair/comparison.json`;
 
@@ -107,6 +108,71 @@ describe('Go-generated v1 run artifacts', () => {
       'latency',
       'cost',
     ]);
+  });
+});
+
+describe('image-typing run artifacts', () => {
+  const dir = `${TESTDATA}/artifacts/typing-golden`;
+
+  it('carry the type answer, contract errors, and not-run cases without a classification branch', () => {
+    const cases = decodeCaseLines(read(`${dir}/cases.jsonl`));
+    const byId = Object.fromEntries(cases.map((c) => [c.caseId, c]));
+
+    expect(byId['receipt-2']).toMatchObject({
+      task: 'image-typing',
+      expected: { imageType: 'receipt' },
+      prediction: { imageType: 'ambiguous' },
+      quality: { outcome: 'failed' },
+    });
+    expect(byId['unsupported-2'].prediction).toBeNull();
+    expect(byId['unsupported-2'].execution.error?.class).toBe('contract');
+    expect(byId['ambiguous-2'].execution.status).toBe('not-run');
+  });
+
+  it('keep the Go accuracy, denominators, per-type stats, and confusion', () => {
+    const [trial] = decodeRunSummary(json(`${dir}/summary.json`)).variants[0].quality;
+    if (trial.task !== 'image-typing') throw new Error(`task ${trial.task}`);
+    const q = trial.quality;
+
+    expect([
+      q.selected,
+      q.attempted,
+      q.validPredictions,
+      q.contractErrors,
+      q.callFailures,
+      q.notRun,
+      q.correct,
+    ]).toEqual([8, 7, 5, 1, 1, 1, 3]);
+    expect(q.accuracy).toEqual({ availability: 'measured', value: 0.375 });
+    expect(q.answeredAccuracy).toEqual({ availability: 'measured', value: 0.6 });
+    expect(q.labels).toEqual(['text', 'receipt', 'unsupported', 'ambiguous']);
+    expect(q.types.ambiguous).toMatchObject({ support: 2, correct: 0, predicted: 1 });
+    expect(q.confusion.receipt.ambiguous).toBe(1);
+    expect(q.confusion.ambiguous.receipt).toBe(1);
+    expect(q.denominators).toContain('correct / selected');
+  });
+
+  it('decode the typing comparison with per-type label deltas', () => {
+    const comparison = decodeComparison(
+      json(`${TESTDATA}/comparisons/typing-pair/comparison.json`),
+    );
+
+    expect(comparison.comparable).toBe(true);
+    expect(comparison.labels.map((l) => l.label)).toEqual([
+      'text',
+      'receipt',
+      'unsupported',
+      'ambiguous',
+    ]);
+  });
+
+  it('rejects a classification prediction on a typing case', () => {
+    const typing = firstCase(dir);
+    const classification = firstCase(RUNS[0].dir);
+
+    expect(() => decodeCaseResult({ ...typing, prediction: classification.prediction })).toThrow(
+      'expected exactly the imageTyping branch, got classification',
+    );
   });
 });
 

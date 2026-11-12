@@ -57,6 +57,7 @@ const TASK_COLUMNS: Record<Task, { label: string; metric: string }[]> = {
     { label: '정규화 일치', metric: 'normalized-exact-match' },
     { label: 'field 정확도', metric: 'field-accuracy' },
   ],
+  'image-typing': [{ label: '유형 일치', metric: 'image-type-match' }],
   translation: [
     { label: 'reference 일치', metric: 'normalized-exact-match' },
     { label: '보존 구간', metric: 'critical-span-recall' },
@@ -81,6 +82,8 @@ const Pre = ({ text }: { text: string }) => (
 
 function Expected({ c }: { c: CaseResult }) {
   switch (c.task) {
+    case 'image-typing':
+      return <p className="typo-body-small devhub-code">{c.expected.imageType}</p>;
     case 'image-classification':
       return (
         <p className="typo-body-small">
@@ -148,6 +151,8 @@ function Prediction({ c }: { c: CaseResult }) {
       <p className="typo-body-small text-text-light">예측 없음 — {STATUS[c.execution.status]}</p>
     );
   switch (c.task) {
+    case 'image-typing':
+      return <p className="typo-body-small devhub-code">{c.prediction.imageType}</p>;
     case 'image-classification':
       return (
         <p className="typo-body-small">

@@ -8,7 +8,12 @@
 
 export const ARTIFACT_SCHEMA_VERSION = 1;
 
-export const TASKS = ['image-classification', 'text-extraction', 'translation'] as const;
+export const TASKS = [
+  'image-classification',
+  'text-extraction',
+  'translation',
+  'image-typing',
+] as const;
 export type Task = (typeof TASKS)[number];
 
 export const AVAILABILITIES = [
@@ -219,6 +224,13 @@ export type CaseResult =
       input: TranslationInput;
       expected: TranslationExpected;
       prediction: { text: string; targetLanguage: string | null } | null;
+    })
+  | (CaseResultBase & {
+      task: 'image-typing';
+      input: { image: ImageInput };
+      expected: { imageType: string };
+      /** 계약 안의 유형 답. 계약 밖 답은 completed가 아니라 error class contract인 실패다. */
+      prediction: { imageType: string } | null;
     });
 
 export type ClassificationQuality = {
@@ -348,11 +360,47 @@ export type TranslationQuality = {
   unscored: number;
 };
 
+/** 제품 유형 판단 품질. confidence가 없는 계약이라 임계값 축이 없다. 분모 규칙은 `denominators`(Go 문장 그대로). */
+export type ImageTypingQuality = {
+  /** production 계약의 유형, 그 순서. */
+  labels: string[];
+  denominators: string;
+  selected: number;
+  attempted: number;
+  /** adapter가 task를 지원하지 않아 부르지 않은 수. 제품 유형 `unsupported`와 다르다. */
+  unsupported: number;
+  notRun: number;
+  complete: boolean;
+  validPredictions: number;
+  contractErrors: number;
+  callFailures: number;
+  correct: number;
+  accuracy: Measure;
+  answeredAccuracy: Measure;
+  macroF1: Measure;
+  missingLabels: string[];
+  types: Record<
+    string,
+    {
+      support: number;
+      correct: number;
+      predicted: number;
+      accuracy: Measure;
+      precision: Measure;
+      f1: Measure;
+    }
+  >;
+  /** 정답 → 답 → 수. 답 열의 `__invalid__`는 계약 안의 답이 없던 것(실패 · 미실행 · 계약 오류)이다. */
+  confusion: Record<string, Record<string, number>>;
+  passRate: Measure;
+};
+
 /** trial 하나의 품질. task마다 다른 표이고 다른 task의 열을 0으로 채우지 않는다. */
 export type TrialQuality =
   | { task: 'image-classification'; trial: number; quality: ClassificationQuality }
   | { task: 'text-extraction'; trial: number; quality: TextQuality }
-  | { task: 'translation'; trial: number; quality: TranslationQuality };
+  | { task: 'translation'; trial: number; quality: TranslationQuality }
+  | { task: 'image-typing'; trial: number; quality: ImageTypingQuality };
 
 export type LatencyStats = { n: number; meanMs: Measure; medianMs: Measure; p95Ms: Measure };
 

@@ -17,6 +17,7 @@ export const TASK_LABELS: Record<Task, string> = {
   'image-classification': '사진 분류',
   'text-extraction': '텍스트 추출',
   translation: '번역',
+  'image-typing': '제품 유형 판단',
 };
 
 /** 과제가 무엇을 재는지 한 줄. 과제 화면의 첫 문장이다. */
@@ -24,6 +25,8 @@ export const TASK_NOTES: Record<Task, string> = {
   'image-classification': '사진의 종류 · 할 일 · 읽을 값을 맞히는지 — 실제 모델 호출 가능',
   'text-extraction': '사진 속 글자를 그대로 옮기는지 — 기록 재채점만',
   translation: '확정된 원문을 번역하는지 — 기록 재채점만',
+  'image-typing':
+    '사진을 text · receipt · unsupported · ambiguous 중 어디로 보낼지 맞히는지 — 기록 재채점만',
 };
 
 const AVAILABILITY_LABELS: Record<Availability, string> = {
@@ -118,6 +121,13 @@ export const primaryMetric = (trial: TrialQuality): PrimaryMetric => {
         unit: 'rate',
         direction: 'higher-is-better',
       };
+    case 'image-typing':
+      return {
+        label: '유형 정확도',
+        measure: trial.quality.accuracy,
+        unit: 'rate',
+        direction: 'higher-is-better',
+      };
   }
 };
 
@@ -159,7 +169,8 @@ export const experimentLabel = ({ experiment: e }: Variant): string | null => {
 };
 
 /** 품질 지표의 묶음. run 상세는 묶음마다 제목과 한 줄 설명을 둔다. */
-export type QualityGroup = 'category' | 'action' | 'safety' | 'act' | 'experiment' | 'text';
+export type QualityGroup =
+  'category' | 'action' | 'safety' | 'act' | 'experiment' | 'text' | 'typing';
 
 export const QUALITY_GROUPS: Record<QualityGroup, { title: string; note: string }> = {
   category: { title: '분류', note: '사진 종류(장소 · 일정 · 영수증 …)를 맞혔는지' },
@@ -171,6 +182,10 @@ export const QUALITY_GROUPS: Record<QualityGroup, { title: string; note: string 
   },
   experiment: { title: '실험', note: '비슷한 사례 예시 · 계단식을 쓴 variant에만 있음' },
   text: { title: '품질', note: 'Go 요약의 값 그대로' },
+  typing: {
+    title: '유형 판단',
+    note: '실패 · 계약 오류 · 미실행도 분모(고른 case)에 들어감 — 유형별 정확도가 경계 실패를 보임',
+  },
 };
 
 export type QualityRow = {
@@ -382,6 +397,31 @@ export const qualityRows = (trial: TrialQuality): QualityRow[] => {
       ];
       return rows.map((row) => ({ ...row, group: 'text' }));
     }
+    case 'image-typing': {
+      const q = trial.quality;
+      const rows: Omit<QualityRow, 'group'>[] = [
+        {
+          label: '유형 정확도',
+          measure: q.accuracy,
+          unit: 'rate',
+          note: `맞힌 수 ${q.correct} / 고른 case ${q.selected}`,
+        },
+        {
+          label: '답한 것 중 정확도',
+          measure: q.answeredAccuracy,
+          unit: 'rate',
+          note: `맞힌 수 ${q.correct} / 계약 안의 답 ${q.validPredictions}`,
+        },
+        { label: 'macro F1', measure: q.macroF1, unit: 'rate', note: '정답이 있는 유형의 F1 평균' },
+        ...q.labels.map((label) => ({
+          label: `${label} 정확도`,
+          measure: q.types[label].accuracy,
+          unit: 'rate' as const,
+          note: `맞힌 수 ${q.types[label].correct} / 정답 ${q.types[label].support}`,
+        })),
+      ];
+      return rows.map((row) => ({ ...row, group: 'typing' }));
+    }
   }
 };
 
@@ -397,6 +437,7 @@ export const keyRows = (trial: TrialQuality): QualityRow[] => {
     ],
     'text-extraction': ['corpus CER', 'field 정확도', 'pass rate'],
     translation: ['보존 구간 재현율', 'pass rate'],
+    'image-typing': ['유형 정확도', '답한 것 중 정확도', 'macro F1'],
   };
   const rows = qualityRows(trial);
   return keys[trial.task].flatMap((label) => rows.filter((row) => row.label === label));

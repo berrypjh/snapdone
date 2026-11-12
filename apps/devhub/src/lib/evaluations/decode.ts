@@ -10,6 +10,7 @@ import {
   type DatasetSelection,
   type ExpectedFact,
   type FieldStat,
+  type ImageTypingQuality,
   type Judgement,
   type LatencyStats,
   type Measure,
@@ -317,7 +318,8 @@ const branch = (value: unknown, path: string, key: string, all: readonly string[
   return o[key];
 };
 
-const EXPECTED = ['classification', 'textExtraction', 'translation'];
+const EXPECTED = ['classification', 'textExtraction', 'translation', 'imageTyping'];
+const PREDICTION = ['classification', 'text', 'imageTyping'];
 
 const caseTask = (o: Json, path: string) => {
   const kind = field(o, 'task', path, task);
@@ -334,7 +336,7 @@ const caseTask = (o: Json, path: string) => {
       const p =
         prediction &&
         object(
-          branch(prediction, at('prediction'), 'classification', ['classification', 'text']),
+          branch(prediction, at('prediction'), 'classification', PREDICTION),
           at('prediction.classification'),
         );
       const pAt = at('prediction.classification');
@@ -456,6 +458,19 @@ const caseTask = (o: Json, path: string) => {
           text: field(prediction, 'text', at('prediction'), string),
           targetLanguage: field(prediction, 'targetLanguage', at('prediction'), optional(string)),
         },
+      } as const;
+    }
+    case 'image-typing': {
+      const eAt = at('expected.imageTyping');
+      const e = object(branch(expected, at('expected'), 'imageTyping', EXPECTED), eAt);
+      const pAt = at('prediction.imageTyping');
+      const p =
+        prediction && object(branch(prediction, at('prediction'), 'imageTyping', PREDICTION), pAt);
+      return {
+        task: kind,
+        input: { image: field(input, 'image', at('input'), image) },
+        expected: { imageType: field(e, 'imageType', eAt, string) },
+        prediction: p && { imageType: field(p, 'imageType', pAt, string) },
       } as const;
     }
   }
@@ -796,7 +811,47 @@ const translationQuality: Decoder<TranslationQuality> = (value, path) => {
   };
 };
 
-const QUALITY = ['classification', 'text', 'translation'];
+const imageTypingQuality: Decoder<ImageTypingQuality> = (value, path) => {
+  const o = object(value, path);
+  const m = (key: string) => field(o, key, path, decodeMeasure);
+  return {
+    labels: field(o, 'labels', path, array(string)),
+    denominators: field(o, 'denominators', path, string),
+    selected: count(o, 'selected', path),
+    attempted: count(o, 'attempted', path),
+    unsupported: count(o, 'unsupported', path),
+    notRun: count(o, 'notRun', path),
+    complete: field(o, 'complete', path, boolean),
+    validPredictions: count(o, 'validPredictions', path),
+    contractErrors: count(o, 'contractErrors', path),
+    callFailures: count(o, 'callFailures', path),
+    correct: count(o, 'correct', path),
+    accuracy: m('accuracy'),
+    answeredAccuracy: m('answeredAccuracy'),
+    macroF1: m('macroF1'),
+    missingLabels: field(o, 'missingLabels', path, array(string)),
+    types: field(
+      o,
+      'types',
+      path,
+      recordOf((t, tp) => {
+        const k = object(t, tp);
+        return {
+          support: count(k, 'support', tp),
+          correct: count(k, 'correct', tp),
+          predicted: count(k, 'predicted', tp),
+          accuracy: field(k, 'accuracy', tp, decodeMeasure),
+          precision: field(k, 'precision', tp, decodeMeasure),
+          f1: field(k, 'f1', tp, decodeMeasure),
+        };
+      }),
+    ),
+    confusion: field(o, 'confusion', path, recordOf(recordOf(number))),
+    passRate: m('passRate'),
+  };
+};
+
+const QUALITY = ['classification', 'text', 'translation', 'imageTyping'];
 
 const trialQuality =
   (kind: Task): Decoder<TrialQuality> =>
@@ -826,6 +881,15 @@ const trialQuality =
           quality: translationQuality(
             branch(o, path, 'translation', QUALITY),
             `${path}.translation`,
+          ),
+        };
+      case 'image-typing':
+        return {
+          task: kind,
+          trial,
+          quality: imageTypingQuality(
+            branch(o, path, 'imageTyping', QUALITY),
+            `${path}.imageTyping`,
           ),
         };
     }

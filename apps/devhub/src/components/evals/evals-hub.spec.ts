@@ -147,7 +147,7 @@ describe('/evals hub', () => {
   it('still explains everything when there is no run yet', () => {
     const html = hub(false);
 
-    expect(html).toContain('과제 3개');
+    expect(html).toContain('과제 4개');
     expect(html).toContain('비교할 수 있는 것');
     expect(html).toContain('정식 run 명령 만들기');
   });
@@ -165,7 +165,7 @@ describe('/evals hub', () => {
     const html = hub();
     const at = (text: string) => html.indexOf(text);
 
-    expect(at('과제 3개')).toBeLessThan(at('정식 run 명령 만들기'));
+    expect(at('과제 4개')).toBeLessThan(at('정식 run 명령 만들기'));
     expect(at('정식 run 명령 만들기')).toBeLessThan(at('정식 run을 만드는 명령'));
     expect(at('정식 run을 만드는 명령')).toBeLessThan(at('비교할 수 있는 것 8가지'));
     // 참고는 접힌 details — 제목에 개수가 있다.

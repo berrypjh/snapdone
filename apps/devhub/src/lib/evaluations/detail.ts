@@ -52,7 +52,7 @@ export type ConfusionMatrix = {
 };
 
 /** Go의 `category.confusion`을 표로 편다. 셈은 Go 값 그대로다. */
-export const confusionMatrix = (q: ClassificationQuality): ConfusionMatrix => {
+export const confusionMatrix = (q: Pick<ClassificationQuality, 'confusion'>): ConfusionMatrix => {
   const rows = Object.keys(q.confusion).sort();
   const predicted = new Set(rows.flatMap((r) => Object.keys(q.confusion[r])));
   const others = [...predicted].filter((p) => !rows.includes(p) && p !== INVALID_LABEL).sort();

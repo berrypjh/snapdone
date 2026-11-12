@@ -76,6 +76,11 @@ export const SUMMARY_COLUMNS: Record<Task, Column[]> = {
     },
     completion,
   ],
+  'image-typing': [
+    { label: '유형 정확도', unit: 'rate', direction: 'higher', pick: quality('유형 정확도') },
+    { label: 'macro F1', unit: 'rate', direction: 'higher', pick: quality('macro F1') },
+    completion,
+  ],
 };
 
 export type SummaryRow = { report: VariantReport; cells: DisplayMeasure[] };
