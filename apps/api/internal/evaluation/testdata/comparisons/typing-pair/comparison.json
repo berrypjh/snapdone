@@ -1,0 +1,718 @@
+{
+  "schemaVersion": 1,
+  "comparisonId": "typing-pair",
+  "baseline": {
+    "runId": "typing-base",
+    "variantId": "tv",
+    "trial": 1
+  },
+  "baselineVariant": {
+    "id": "tv",
+    "version": 1,
+    "task": "image-typing",
+    "adapter": "processing",
+    "provider": "openai",
+    "model": "test-model",
+    "baseHost": "localhost:11434",
+    "contractHash": "7fb687f73db22f4b20e5a645912de07cbc5bc0e1cbe3ee352f7a7f3c27fe6c30"
+  },
+  "candidate": {
+    "runId": "typing-cand",
+    "variantId": "tv",
+    "trial": 1
+  },
+  "candidateVariant": {
+    "id": "tv",
+    "version": 1,
+    "task": "image-typing",
+    "adapter": "processing",
+    "provider": "openai",
+    "model": "test-model",
+    "baseHost": "localhost:11434",
+    "contractHash": "7fb687f73db22f4b20e5a645912de07cbc5bc0e1cbe3ee352f7a7f3c27fe6c30"
+  },
+  "dataset": {
+    "name": "typing-fixture",
+    "version": 1,
+    "tier": "software-fixture",
+    "split": "dev",
+    "selectionHash": "d3611e32ac5f8ea2dcece5c22994db946024d1520345916067a7c43a3db1b79b",
+    "caseCount": 8
+  },
+  "policy": {
+    "version": "image-typing-exact-v1",
+    "requireSchemaValid": false
+  },
+  "comparable": true,
+  "incomparable": [],
+  "warnings": [
+    "small sample: 8 paired cases; differences may be noise and no significance test is applied"
+  ],
+  "axes": [
+    {
+      "axis": "quality",
+      "comparable": true,
+      "metrics": [
+        {
+          "name": "accuracy",
+          "direction": "higher-is-better",
+          "baseline": {
+            "availability": "measured",
+            "value": 0.375
+          },
+          "candidate": {
+            "availability": "measured",
+            "value": 0.375
+          },
+          "absoluteDelta": {
+            "availability": "measured",
+            "value": 0
+          },
+          "deltaPp": {
+            "availability": "measured",
+            "value": 0
+          },
+          "relativePercent": {
+            "availability": "measured",
+            "value": 0
+          },
+          "change": "unchanged"
+        },
+        {
+          "name": "answered-accuracy",
+          "direction": "higher-is-better",
+          "baseline": {
+            "availability": "measured",
+            "value": 0.5
+          },
+          "candidate": {
+            "availability": "measured",
+            "value": 0.5
+          },
+          "absoluteDelta": {
+            "availability": "measured",
+            "value": 0
+          },
+          "deltaPp": {
+            "availability": "measured",
+            "value": 0
+          },
+          "relativePercent": {
+            "availability": "measured",
+            "value": 0
+          },
+          "change": "unchanged"
+        },
+        {
+          "name": "macro-f1",
+          "direction": "higher-is-better",
+          "baseline": {
+            "availability": "measured",
+            "value": 0.43333333333333335
+          },
+          "candidate": {
+            "availability": "measured",
+            "value": 0.29166666666666663
+          },
+          "absoluteDelta": {
+            "availability": "measured",
+            "value": -0.14166666666666672
+          },
+          "deltaPp": {
+            "availability": "measured",
+            "value": -14.166666666666671
+          },
+          "relativePercent": {
+            "availability": "measured",
+            "value": -32.6923076923077
+          },
+          "change": "regressed"
+        },
+        {
+          "name": "type-accuracy:text",
+          "direction": "higher-is-better",
+          "baseline": {
+            "availability": "measured",
+            "value": 0.5
+          },
+          "candidate": {
+            "availability": "measured",
+            "value": 0
+          },
+          "absoluteDelta": {
+            "availability": "measured",
+            "value": -0.5
+          },
+          "deltaPp": {
+            "availability": "measured",
+            "value": -50
+          },
+          "relativePercent": {
+            "availability": "measured",
+            "value": -100
+          },
+          "change": "regressed"
+        },
+        {
+          "name": "type-accuracy:receipt",
+          "direction": "higher-is-better",
+          "baseline": {
+            "availability": "measured",
+            "value": 0.5
+          },
+          "candidate": {
+            "availability": "measured",
+            "value": 1
+          },
+          "absoluteDelta": {
+            "availability": "measured",
+            "value": 0.5
+          },
+          "deltaPp": {
+            "availability": "measured",
+            "value": 50
+          },
+          "relativePercent": {
+            "availability": "measured",
+            "value": 100
+          },
+          "change": "improved"
+        },
+        {
+          "name": "type-accuracy:unsupported",
+          "direction": "higher-is-better",
+          "baseline": {
+            "availability": "measured",
+            "value": 0.5
+          },
+          "candidate": {
+            "availability": "measured",
+            "value": 0.5
+          },
+          "absoluteDelta": {
+            "availability": "measured",
+            "value": 0
+          },
+          "deltaPp": {
+            "availability": "measured",
+            "value": 0
+          },
+          "relativePercent": {
+            "availability": "measured",
+            "value": 0
+          },
+          "change": "unchanged"
+        },
+        {
+          "name": "type-accuracy:ambiguous",
+          "direction": "higher-is-better",
+          "baseline": {
+            "availability": "measured",
+            "value": 0
+          },
+          "candidate": {
+            "availability": "measured",
+            "value": 0
+          },
+          "absoluteDelta": {
+            "availability": "measured",
+            "value": 0
+          },
+          "deltaPp": {
+            "availability": "measured",
+            "value": 0
+          },
+          "relativePercent": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "baseline is 0; relative change is undefined"
+          },
+          "change": "unchanged"
+        }
+      ]
+    },
+    {
+      "axis": "reliability",
+      "comparable": true,
+      "metrics": [
+        {
+          "name": "completion-rate",
+          "direction": "higher-is-better",
+          "baseline": {
+            "availability": "measured",
+            "value": 0.75
+          },
+          "candidate": {
+            "availability": "measured",
+            "value": 0.75
+          },
+          "absoluteDelta": {
+            "availability": "measured",
+            "value": 0
+          },
+          "deltaPp": {
+            "availability": "measured",
+            "value": 0
+          },
+          "relativePercent": {
+            "availability": "measured",
+            "value": 0
+          },
+          "change": "unchanged"
+        },
+        {
+          "name": "failed",
+          "direction": "lower-is-better",
+          "baseline": {
+            "availability": "measured",
+            "value": 2
+          },
+          "candidate": {
+            "availability": "measured",
+            "value": 2
+          },
+          "absoluteDelta": {
+            "availability": "measured",
+            "value": 0
+          },
+          "deltaPp": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "not a rate"
+          },
+          "relativePercent": {
+            "availability": "measured",
+            "value": 0
+          },
+          "change": "unchanged"
+        },
+        {
+          "name": "timed-out",
+          "direction": "lower-is-better",
+          "baseline": {
+            "availability": "measured",
+            "value": 0
+          },
+          "candidate": {
+            "availability": "measured",
+            "value": 0
+          },
+          "absoluteDelta": {
+            "availability": "measured",
+            "value": 0
+          },
+          "deltaPp": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "not a rate"
+          },
+          "relativePercent": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "baseline is 0; relative change is undefined"
+          },
+          "change": "unchanged"
+        },
+        {
+          "name": "wire-calls",
+          "direction": "lower-is-better",
+          "baseline": {
+            "availability": "measured",
+            "value": 0
+          },
+          "candidate": {
+            "availability": "measured",
+            "value": 0
+          },
+          "absoluteDelta": {
+            "availability": "measured",
+            "value": 0
+          },
+          "deltaPp": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "not a rate"
+          },
+          "relativePercent": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "baseline is 0; relative change is undefined"
+          },
+          "change": "unchanged"
+        }
+      ]
+    },
+    {
+      "axis": "latency",
+      "comparable": false,
+      "reason": "latency is measured only in live runs",
+      "metrics": []
+    },
+    {
+      "axis": "cost",
+      "comparable": false,
+      "reason": "baseline usage is unavailable (no invocation reported usage)",
+      "metrics": []
+    }
+  ],
+  "labels": [
+    {
+      "label": "text",
+      "support": 2,
+      "precision": {
+        "name": "precision",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 1
+        },
+        "candidate": {
+          "availability": "not-applicable",
+          "value": null,
+          "reason": "no prediction of this label"
+        },
+        "absoluteDelta": {
+          "availability": "not-applicable",
+          "value": null,
+          "reason": "baseline or candidate value is not measured"
+        },
+        "deltaPp": {
+          "availability": "not-applicable",
+          "value": null,
+          "reason": "baseline or candidate value is not measured"
+        },
+        "relativePercent": {
+          "availability": "not-applicable",
+          "value": null,
+          "reason": "baseline or candidate value is not measured"
+        },
+        "change": "not-comparable"
+      },
+      "recall": {
+        "name": "recall",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 0.5
+        },
+        "candidate": {
+          "availability": "measured",
+          "value": 0
+        },
+        "absoluteDelta": {
+          "availability": "measured",
+          "value": -0.5
+        },
+        "deltaPp": {
+          "availability": "measured",
+          "value": -50
+        },
+        "relativePercent": {
+          "availability": "measured",
+          "value": -100
+        },
+        "change": "regressed"
+      },
+      "f1": {
+        "name": "f1",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 0.6666666666666666
+        },
+        "candidate": {
+          "availability": "measured",
+          "value": 0
+        },
+        "absoluteDelta": {
+          "availability": "measured",
+          "value": -0.6666666666666666
+        },
+        "deltaPp": {
+          "availability": "measured",
+          "value": -66.66666666666666
+        },
+        "relativePercent": {
+          "availability": "measured",
+          "value": -100
+        },
+        "change": "regressed"
+      }
+    },
+    {
+      "label": "receipt",
+      "support": 2,
+      "precision": {
+        "name": "precision",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 0.3333333333333333
+        },
+        "candidate": {
+          "availability": "measured",
+          "value": 0.5
+        },
+        "absoluteDelta": {
+          "availability": "measured",
+          "value": 0.16666666666666669
+        },
+        "deltaPp": {
+          "availability": "measured",
+          "value": 16.666666666666668
+        },
+        "relativePercent": {
+          "availability": "measured",
+          "value": 50.000000000000014
+        },
+        "change": "improved"
+      },
+      "recall": {
+        "name": "recall",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 0.5
+        },
+        "candidate": {
+          "availability": "measured",
+          "value": 1
+        },
+        "absoluteDelta": {
+          "availability": "measured",
+          "value": 0.5
+        },
+        "deltaPp": {
+          "availability": "measured",
+          "value": 50
+        },
+        "relativePercent": {
+          "availability": "measured",
+          "value": 100
+        },
+        "change": "improved"
+      },
+      "f1": {
+        "name": "f1",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 0.4
+        },
+        "candidate": {
+          "availability": "measured",
+          "value": 0.6666666666666666
+        },
+        "absoluteDelta": {
+          "availability": "measured",
+          "value": 0.2666666666666666
+        },
+        "deltaPp": {
+          "availability": "measured",
+          "value": 26.66666666666666
+        },
+        "relativePercent": {
+          "availability": "measured",
+          "value": 66.66666666666666
+        },
+        "change": "improved"
+      }
+    },
+    {
+      "label": "unsupported",
+      "support": 2,
+      "precision": {
+        "name": "precision",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 1
+        },
+        "candidate": {
+          "availability": "measured",
+          "value": 0.5
+        },
+        "absoluteDelta": {
+          "availability": "measured",
+          "value": -0.5
+        },
+        "deltaPp": {
+          "availability": "measured",
+          "value": -50
+        },
+        "relativePercent": {
+          "availability": "measured",
+          "value": -50
+        },
+        "change": "regressed"
+      },
+      "recall": {
+        "name": "recall",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 0.5
+        },
+        "candidate": {
+          "availability": "measured",
+          "value": 0.5
+        },
+        "absoluteDelta": {
+          "availability": "measured",
+          "value": 0
+        },
+        "deltaPp": {
+          "availability": "measured",
+          "value": 0
+        },
+        "relativePercent": {
+          "availability": "measured",
+          "value": 0
+        },
+        "change": "unchanged"
+      },
+      "f1": {
+        "name": "f1",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 0.6666666666666666
+        },
+        "candidate": {
+          "availability": "measured",
+          "value": 0.5
+        },
+        "absoluteDelta": {
+          "availability": "measured",
+          "value": -0.16666666666666663
+        },
+        "deltaPp": {
+          "availability": "measured",
+          "value": -16.666666666666664
+        },
+        "relativePercent": {
+          "availability": "measured",
+          "value": -24.999999999999993
+        },
+        "change": "regressed"
+      }
+    },
+    {
+      "label": "ambiguous",
+      "support": 2,
+      "precision": {
+        "name": "precision",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 0
+        },
+        "candidate": {
+          "availability": "not-applicable",
+          "value": null,
+          "reason": "no prediction of this label"
+        },
+        "absoluteDelta": {
+          "availability": "not-applicable",
+          "value": null,
+          "reason": "baseline or candidate value is not measured"
+        },
+        "deltaPp": {
+          "availability": "not-applicable",
+          "value": null,
+          "reason": "baseline or candidate value is not measured"
+        },
+        "relativePercent": {
+          "availability": "not-applicable",
+          "value": null,
+          "reason": "baseline or candidate value is not measured"
+        },
+        "change": "not-comparable"
+      },
+      "recall": {
+        "name": "recall",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 0
+        },
+        "candidate": {
+          "availability": "measured",
+          "value": 0
+        },
+        "absoluteDelta": {
+          "availability": "measured",
+          "value": 0
+        },
+        "deltaPp": {
+          "availability": "measured",
+          "value": 0
+        },
+        "relativePercent": {
+          "availability": "not-applicable",
+          "value": null,
+          "reason": "baseline is 0; relative change is undefined"
+        },
+        "change": "unchanged"
+      },
+      "f1": {
+        "name": "f1",
+        "direction": "higher-is-better",
+        "baseline": {
+          "availability": "measured",
+          "value": 0
+        },
+        "candidate": {
+          "availability": "measured",
+          "value": 0
+        },
+        "absoluteDelta": {
+          "availability": "measured",
+          "value": 0
+        },
+        "deltaPp": {
+          "availability": "measured",
+          "value": 0
+        },
+        "relativePercent": {
+          "availability": "not-applicable",
+          "value": null,
+          "reason": "baseline is 0; relative change is undefined"
+        },
+        "change": "unchanged"
+      }
+    }
+  ],
+  "confidence": {},
+  "cases": {
+    "paired": 8,
+    "unpaired": [],
+    "predictionChanged": 2,
+    "newlyFailed": [
+      {
+        "caseId": "text-1",
+        "check": "image-type",
+        "baseline": "passed",
+        "candidate": "failed",
+        "baselinePrediction": "imageType text",
+        "candidatePrediction": "imageType unsupported"
+      }
+    ],
+    "fixed": [
+      {
+        "caseId": "receipt-2",
+        "check": "image-type",
+        "baseline": "failed",
+        "candidate": "passed",
+        "baselinePrediction": "imageType ambiguous",
+        "candidatePrediction": "imageType receipt"
+      }
+    ],
+    "newlyErrored": [],
+    "errorsResolved": [],
+    "newCritical": [],
+    "criticalResolved": []
+  },
+  "gate": null,
+  "conclusion": "descriptive only: on 8 paired cases the quality axis has 1 metrics improved, 2 regressed, 4 unchanged; case checks: 1 fixed, 1 newly failed; cases: 0 newly errored, 0 new critical; not compared: latency, cost. No statistical significance or superiority is claimed."
+}

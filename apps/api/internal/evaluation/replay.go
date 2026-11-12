@@ -9,7 +9,8 @@ import (
 )
 
 // replay fixture(predictions JSONL) 한 줄. 모델 출력의 기록이고 dataset의 정답에서 만들지 않음. 분류는 prediction,
-// 텍스트 과제는 text · fields(text-extraction) · targetLanguage(translation)를 사용. 모르는 필드는 거절.
+// 텍스트 과제는 text · fields(text-extraction) · targetLanguage(translation), 유형 판단은 imageType을 사용.
+// 모르는 필드는 거절.
 type ReplayRecord struct {
 	VariantID string `json:"variantId"`
 	CaseID    string `json:"caseId"`
@@ -21,8 +22,10 @@ type ReplayRecord struct {
 	Text       *string                   `json:"text"`
 	Fields     map[string]string         `json:"fields"`
 	// 번역 출력이 선언한 목표 언어. 감지가 아니라 metadata.
-	TargetLanguage string   `json:"targetLanguage"`
-	Failure        *Failure `json:"failure"`
+	TargetLanguage string `json:"targetLanguage"`
+	// 유형 판단 답(image-typing만). 계약 밖 답은 completed로 적지 않고 failure class contract인 failed 기록으로 적음.
+	ImageType *string  `json:"imageType"`
+	Failure   *Failure `json:"failure"`
 	// 분류만. 기록 당시 붙인 예시와 계단식 경로.
 	Retrieval *RetrievalTrace `json:"retrieval"`
 	Cascade   *CascadeTrace   `json:"cascade"`
@@ -39,7 +42,7 @@ func (f ReplayFixture) Lookup(variantID, caseID string, trial int) (Observation,
 // predictions JSONL을 읽어 task에 맞게 검증하고 관측으로 변환. 빈 줄 · 모르는 필드(채점 결과처럼 보이는 것 포함) ·
 // 같은 invocation의 반복 · 실행 상태와 출력의 불일치는 오류이고, 오류는 파일과 줄을 말함. usage · latency · 모델
 // 원문은 기록에 없으므로 값 없음으로 남김.
-func LoadReplayFixture(path string, task Task) (ReplayFixture, error) {
+func LoadReplayFixture(path string, task Task, contract ClassificationContract) (ReplayFixture, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -55,7 +58,7 @@ func LoadReplayFixture(path string, task Task) (ReplayFixture, error) {
 		if err := dec.Decode(&record); err != nil {
 			return nil, fmt.Errorf("%s line %d: %w (a replay record carries only what the model answered; scores come from this evaluator)", path, i+1, err)
 		}
-		if err := record.validate(task); err != nil {
+		if err := record.validate(task, contract); err != nil {
 			return nil, fmt.Errorf("%s line %d: %w", path, i+1, err)
 		}
 		key := invocationID(record.VariantID, record.CaseID, record.trial())
@@ -102,9 +105,22 @@ func (r ReplayRecord) status() ExecutionStatus {
 }
 
 // task에 맞는 출력 필드만 있고, 끝난 기록에만 출력이 있는지.
-func (r ReplayRecord) validate(task Task) error {
+func (r ReplayRecord) validate(task Task, contract ClassificationContract) error {
 	hasOutput := r.Prediction != nil
+	if r.ImageType != nil && task != ImageTyping {
+		return fmt.Errorf("imageType belongs to image-typing records")
+	}
 	switch task {
+	case ImageTyping:
+		hasOutput = r.ImageType != nil
+		if r.Prediction != nil || r.Text != nil || r.Fields != nil || r.TargetLanguage != "" || r.Retrieval != nil || r.Cascade != nil {
+			return fmt.Errorf("an image-typing record carries imageType only, not a classification prediction or text")
+		}
+		if r.ImageType != nil {
+			if err := imageTypeIn("imageType", *r.ImageType, contract); err != nil {
+				return fmt.Errorf("%w; record an answer outside the typing contract as a failed record with failure class contract", err)
+			}
+		}
 	case TextExtraction, Translation:
 		hasOutput = r.Text != nil
 		if r.Prediction != nil {
@@ -142,6 +158,9 @@ func (r ReplayRecord) observation(task Task) Observation {
 	}
 	if r.Text != nil {
 		obs.TextOutput = &TextOutput{Text: *r.Text, Fields: r.Fields, TargetLanguage: r.TargetLanguage}
+	}
+	if r.ImageType != nil {
+		obs.ImageTyping = &ImageTypingPrediction{ImageType: *r.ImageType}
 	}
 	if status == Completed && task == ImageClassification {
 		obs.Raw.Parser = Judgement{Availability: Measured, Valid: true}

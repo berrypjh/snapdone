@@ -195,8 +195,8 @@ func (v VariantManifest) Validate(contract ClassificationContract) error {
 	if v.Adapter == AdapterBaseline && v.Provider != ProviderNone {
 		checks = append(checks, errors.New("evaluation: the baseline adapter uses provider none"))
 	}
-	if err := hexOf("expectedContractHash", v.ExpectedContractHash, 32); err == nil && v.ExpectedContractHash != contract.Hash {
-		checks = append(checks, fmt.Errorf("evaluation: variant %s expects contract %s but production is %s (prompt or schema changed)", v.ID, v.ExpectedContractHash[:12], contract.Hash[:12]))
+	if want := contract.hashFor(v.Task); hexOf("expectedContractHash", v.ExpectedContractHash, 32) == nil && v.ExpectedContractHash != want {
+		checks = append(checks, fmt.Errorf("evaluation: variant %s expects contract %s but production %s is %q (prompt or schema changed, or the contract is missing)", v.ID, v.ExpectedContractHash[:12], v.Task, short(want)))
 	}
 	return errors.Join(checks...)
 }

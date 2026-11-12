@@ -9,7 +9,7 @@
   "splits": {
     "dev": {
       "file": "dev.jsonl",
-      "cases": 8
+      "cases": 9
     },
     "validation": {
       "file": "validation.jsonl",

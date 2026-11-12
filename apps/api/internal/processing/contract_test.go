@@ -83,3 +83,24 @@ func TestDescribeContractMatchesProviderRequests(t *testing.T) {
 		}
 	})
 }
+
+// 유형 판단 descriptor가 parser와 같은 값을 받고, 복사본이며, 분류 hash와 따로임.
+func TestDescribeTypingContract(t *testing.T) {
+	c := DescribeTypingContract()
+	if !reflect.DeepEqual(c.Labels, []string{"text", "receipt", "unsupported", "ambiguous"}) || len(c.Hash) != 64 {
+		t.Fatalf("contract = %+v", c)
+	}
+	for _, label := range c.Labels {
+		if _, err := parseTyping(`{"imageType":"` + label + `"}`); err != nil {
+			t.Errorf("parser rejects %s: %v", label, err)
+		}
+	}
+	if c.Instructions != typingInstructions || c.Request != typingRequest || c.Hash != DescribeTypingContract().Hash || c.Hash == DescribeContract().Hash {
+		t.Error("typing contract is not its own stable hash")
+	}
+	c.Labels[0] = "document"
+	c.Schema["properties"] = nil
+	if typings[0] != "text" || typingSchema()["properties"] == nil {
+		t.Error("mutating the descriptor changed the typer")
+	}
+}

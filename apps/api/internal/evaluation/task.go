@@ -10,7 +10,7 @@ type ScoringPolicy struct {
 	RequireSchemaValid bool `json:"requireSchemaValid"`
 }
 
-// task 하나의 채점 연결. 알고리즘은 classification.go · text.go · translation.go에 있고 여기서는 어느 함수를 쓰는지만
+// task 하나의 채점 연결. 알고리즘은 classification.go · text.go · translation.go · imagetyping.go에 있고 여기서는 어느 함수를 쓰는지만
 // 정함. 모든 task가 모든 항목을 채움.
 type taskScoring struct {
 	// 이 task가 받는 채점 규칙. 첫 번째가 기본.
@@ -59,7 +59,7 @@ var taskScorings = map[Task]taskScoring{
 			return TrialQuality{Trial: trial, Text: &s}
 		},
 		compare: func(b, c TrialQuality, pairs []casePair, _ ClassificationContract, _ ScoringPolicy, diffs *CaseDiffs) qualityComparison {
-			diffCasesByChecks(diffs, pairs)
+			diffCasesByChecks(diffs, pairs, describeText)
 			return qualityComparison{axis: textAxis(*b.Text, *c.Text), passRate: [2]Measure{b.Text.PassRate, c.Text.PassRate}}
 		},
 	},
@@ -74,8 +74,23 @@ var taskScorings = map[Task]taskScoring{
 			return TrialQuality{Trial: trial, Translation: &s}
 		},
 		compare: func(b, c TrialQuality, pairs []casePair, _ ClassificationContract, _ ScoringPolicy, diffs *CaseDiffs) qualityComparison {
-			diffCasesByChecks(diffs, pairs)
+			diffCasesByChecks(diffs, pairs, describeText)
 			return qualityComparison{axis: translationAxis(*b.Translation, *c.Translation), passRate: [2]Measure{b.Translation.PassRate, c.Translation.PassRate}}
+		},
+	},
+	ImageTyping: {
+		policies: []ScoringPolicy{DefaultImageTypingPolicy},
+		score: func(c Case, obs Observation, ran bool, _ ScoringPolicy, contract ClassificationContract) (Quality, map[string]Measure) {
+			k := contributeImageTyping(c, obs, ran, contract)
+			return k.Quality, k.Metrics
+		},
+		summarize: func(meta RunMetadata, results []CaseResult, trial int, contract ClassificationContract) TrialQuality {
+			s := imageTypingForTrial(meta, results, trial, contract)
+			return TrialQuality{Trial: trial, ImageTyping: &s}
+		},
+		compare: func(b, c TrialQuality, pairs []casePair, _ ClassificationContract, _ ScoringPolicy, diffs *CaseDiffs) qualityComparison {
+			diffCasesByChecks(diffs, pairs, describeImageType)
+			return qualityComparison{axis: imageTypingAxis(*b.ImageTyping, *c.ImageTyping), passRate: [2]Measure{b.ImageTyping.PassRate, c.ImageTyping.PassRate}, labels: imageTypeDeltas(*b.ImageTyping, *c.ImageTyping)}
 		},
 	},
 }

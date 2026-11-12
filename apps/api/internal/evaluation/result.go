@@ -119,6 +119,8 @@ type Prediction struct {
 	Fields         map[string]string         `json:"fields,omitempty"`
 	// 번역 출력이 선언한 목표 언어. 실제 언어 감지가 아니라 metadata.
 	TargetLanguage string `json:"targetLanguage,omitempty"`
+	// 유형 판단 답. 다른 task의 예측과 함께 오지 않음.
+	ImageTyping *ImageTypingPrediction `json:"imageTyping,omitempty"`
 }
 
 // 안전한 오류 — class · kind · 고정 문구. 헤더 · 본문 · 오류 원문은 없음.
@@ -189,6 +191,9 @@ func NewCaseResult(meta RunMetadata, r InvocationResult, c Case, contract Classi
 	if obs.TextOutput != nil {
 		text := obs.TextOutput.Text
 		result.Prediction = &Prediction{Text: &text, Fields: obs.TextOutput.Fields, TargetLanguage: obs.TextOutput.TargetLanguage}
+	}
+	if obs.ImageTyping != nil {
+		result.Prediction = &Prediction{ImageTyping: obs.ImageTyping}
 	}
 	// raw 판정은 production adapter의 관측에만 있음. replay 기록 등에 없으면 null로 둠.
 	if obs.Raw.Syntax.Availability == "" {
@@ -338,7 +343,12 @@ func (p *Prediction) validate(task Task, status ExecutionStatus, contract Classi
 	if p == nil {
 		return errors.New("evaluation: a completed execution carries its prediction")
 	}
+	if (task == ImageTyping) != (p.ImageTyping != nil) {
+		return fmt.Errorf("evaluation: prediction does not match task %s", task)
+	}
 	switch {
+	case task == ImageTyping && p.Classification == nil && p.Text == nil && p.Fields == nil && p.TargetLanguage == "":
+		return imageTypeIn("prediction.imageTyping.imageType", p.ImageTyping.ImageType, contract)
 	case task == ImageClassification && p.Classification != nil && p.Text == nil:
 		r := p.Classification
 		return errors.Join(
@@ -346,7 +356,7 @@ func (p *Prediction) validate(task Task, status ExecutionStatus, contract Classi
 			oneOf("prediction.classification.suggestedAction", r.SuggestedAction, contract.Actions),
 			oneOf("prediction.classification.confidence", r.Confidence, contract.Confidence),
 		)
-	case task != ImageClassification && p.Text != nil && p.Classification == nil:
+	case (task == TextExtraction || task == Translation) && p.Text != nil && p.Classification == nil:
 		if len(p.Fields) > 0 && task != TextExtraction {
 			return errors.New("evaluation: prediction.fields is only for text-extraction")
 		}

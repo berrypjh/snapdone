@@ -82,6 +82,7 @@ func observationOf(r CaseResult) Observation {
 		if p.Text != nil {
 			obs.TextOutput = &TextOutput{Text: *p.Text, Fields: p.Fields, TargetLanguage: p.TargetLanguage}
 		}
+		obs.ImageTyping = p.ImageTyping
 	}
 	if r.Raw != nil {
 		obs.Raw = *r.Raw

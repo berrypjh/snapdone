@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "runId": "typing-golden",
+  "startedAt": "2026-09-22T06:00:00Z",
+  "status": "partial",
+  "finishedAt": "2026-09-22T06:00:00Z",
+  "mode": "replay",
+  "source": {
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "branch": "main",
+    "dirty": false,
+    "sourceHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "evaluatorHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "moduleHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "goVersion": "go-test"
+  },
+  "dataset": {
+    "name": "typing-fixture",
+    "version": 1,
+    "tier": "software-fixture",
+    "split": "dev",
+    "selectionHash": "d3611e32ac5f8ea2dcece5c22994db946024d1520345916067a7c43a3db1b79b",
+    "caseCount": 8
+  },
+  "selectedCaseIds": [
+    "ambiguous-1",
+    "ambiguous-2",
+    "receipt-1",
+    "receipt-2",
+    "text-1",
+    "text-2",
+    "unsupported-1",
+    "unsupported-2"
+  ],
+  "variants": [
+    {
+      "id": "tv",
+      "version": 1,
+      "task": "image-typing",
+      "adapter": "processing",
+      "provider": "openai",
+      "model": "test-model",
+      "baseHost": "localhost:11434",
+      "contractHash": "7fb687f73db22f4b20e5a645912de07cbc5bc0e1cbe3ee352f7a7f3c27fe6c30"
+    }
+  ],
+  "policy": {
+    "version": "image-typing-exact-v1",
+    "requireSchemaValid": false
+  },
+  "evaluatorPolicyHash": "a3b60f20d09ec4965beeeff62d496e0bed67626ceb57ec8e96ba7b7f269cf878",
+  "labelContractHash": "371ad63cd3b7ab57098889e72bcc7a6a179c3e75fd5e210863504b2f9a78d0d2",
+  "sampling": {
+    "trials": 1,
+    "seed": null
+  },
+  "controls": {
+    "timeoutMs": 120000,
+    "maxAttempts": 1,
+    "concurrency": 1,
+    "allowApi": false,
+    "callBudget": 0,
+    "allowDrafts": false,
+    "allowHeldOut": false
+  }
+}

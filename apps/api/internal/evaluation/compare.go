@@ -503,12 +503,12 @@ func translationAxis(b, c TranslationSummary) AxisComparison {
 }
 
 // 저장된 Quality.checks로 case 변화를 나열. 텍스트 과제처럼 check 이름이 곧 판정인 경우에 사용.
-func diffCasesByChecks(diffs *CaseDiffs, pairs []casePair) {
+func diffCasesByChecks(diffs *CaseDiffs, pairs []casePair, describe func(CaseResult) string) {
 	diffs.NewlyFailed, diffs.Fixed = []CaseChange{}, []CaseChange{}
 	diffs.NewlyErrored, diffs.ErrorsResolved = []CaseChange{}, []CaseChange{}
 	diffs.NewCritical, diffs.CriticalResolved = []CaseChange{}, []CaseChange{}
 	for _, p := range pairs {
-		bp, cp := describeText(p.base), describeText(p.cand)
+		bp, cp := describe(p.base), describe(p.cand)
 		if bp != cp {
 			diffs.PredictionChanged++
 		}

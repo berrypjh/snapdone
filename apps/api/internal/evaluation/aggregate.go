@@ -104,6 +104,7 @@ type TrialQuality struct {
 	Classification *ClassificationSummary `json:"classification,omitempty"`
 	Text           *TextSummary           `json:"text,omitempty"`
 	Translation    *TranslationSummary    `json:"translation,omitempty"`
+	ImageTyping    *ImageTypingSummary    `json:"imageTyping,omitempty"`
 }
 
 // trial의 모든 case가 돌았는지. 채워진 task 요약 하나가 답함.
@@ -115,6 +116,8 @@ func (q TrialQuality) complete() bool {
 		return q.Text.Complete
 	case q.Translation != nil:
 		return q.Translation.Complete
+	case q.ImageTyping != nil:
+		return q.ImageTyping.Complete
 	}
 	return true
 }

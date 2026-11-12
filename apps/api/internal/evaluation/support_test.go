@@ -30,7 +30,7 @@ func testMeta(runID string, mode Mode, trials int, caseIDs []string, variants ..
 		SchemaVersion: RunSchemaVersion, RunID: runID, StartedAt: started, Status: RunRunning, Mode: mode, Source: fakeSource(),
 		Dataset:         DatasetSelection{Name: "unit", Version: 1, Tier: SoftwareFixture, Split: Dev, SelectionHash: hash64, CaseCount: len(caseIDs)},
 		SelectedCaseIDs: caseIDs, Variants: variants, Policy: DefaultClassificationPolicy, EvaluatorPolicyHash: policyHash(DefaultClassificationPolicy),
-		LabelContractHash: labelHash(contract),
+		LabelContractHash: labelHash(ImageClassification, contract),
 		Sampling:          Sampling{Trials: trials},
 		Controls:          Controls{TimeoutMs: 1000, MaxAttempts: 1, Concurrency: 1, AllowAPI: mode == Live, CallBudget: 10},
 	}
@@ -153,8 +153,8 @@ func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
 // production 계약에서 옮긴 평가용 view. golden의 hash가 실제 production 값이어야 하므로 production에서 읽음.
 var contract = func() ClassificationContract {
-	c := processing.DescribeContract()
-	return ClassificationContract{Hash: c.Hash, Categories: c.Categories, Actions: c.Actions, Confidence: c.Confidence}
+	c, t := processing.DescribeContract(), processing.DescribeTypingContract()
+	return ClassificationContract{Hash: c.Hash, Categories: c.Categories, Actions: c.Actions, Confidence: c.Confidence, TypingHash: t.Hash, ImageTypes: t.Labels}
 }()
 
 const imageSHA = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"

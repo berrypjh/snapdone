@@ -73,6 +73,8 @@ type Observation struct {
 	Failure *Failure                  `json:"failure"`
 	// 텍스트 과제의 출력. production adapter는 없고 replay 기록에서만 옴.
 	TextOutput *TextOutput `json:"textOutput,omitempty"`
+	// 유형 판단 답. live adapter는 없고 replay 기록에서만 옴.
+	ImageTyping *ImageTypingPrediction `json:"imageTyping,omitempty"`
 
 	RequestedModel string         `json:"requestedModel"`
 	EffectiveModel Text           `json:"effectiveModel"`

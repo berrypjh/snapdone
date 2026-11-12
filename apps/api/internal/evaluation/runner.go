@@ -81,6 +81,7 @@ type Plan struct {
 	// 이 상태로는 실행할 수 없는 이유. 비어 있어야 Run이 실행됨.
 	Preflight []string `json:"preflight"`
 
+	task         Task
 	cases        []LoadedCase
 	variants     []VariantManifest
 	policy       ScoringPolicy
@@ -123,6 +124,9 @@ func NewPlan(req RunRequest) (Plan, error) {
 	if len(req.Contract.Categories) == 0 || len(req.Contract.Actions) == 0 || len(req.Contract.Confidence) == 0 {
 		checks = append(checks, errors.New("evaluation: the classification contract is required"))
 	}
+	if req.Dataset.Manifest.Task == ImageTyping && (len(req.Contract.ImageTypes) == 0 || req.Contract.TypingHash == "") {
+		checks = append(checks, errors.New("evaluation: the typing contract is required for image-typing"))
+	}
 	for _, v := range req.Variants {
 		if v.Task != req.Dataset.Manifest.Task {
 			checks = append(checks, fmt.Errorf("evaluation: variant %s is %s but the dataset is %s", v.ID, v.Task, req.Dataset.Manifest.Task))
@@ -146,7 +150,7 @@ func NewPlan(req RunRequest) (Plan, error) {
 			Name: req.Dataset.Manifest.Name, Version: req.Dataset.Manifest.Version, Tier: req.Dataset.Manifest.Tier, Split: req.Split,
 			SelectionHash: selectionHash(req.Dataset.Manifest, req.Split, chosen), CaseCount: len(chosen),
 		},
-		cases: chosen, variants: req.Variants, policy: req.Policy, contract: req.Contract, timeout: req.CaseTimeout,
+		task: req.Dataset.Manifest.Task, cases: chosen, variants: req.Variants, policy: req.Policy, contract: req.Contract, timeout: req.CaseTimeout,
 		allowDrafts: req.AllowDrafts, allowHeldOut: req.AllowHeldOut,
 	}
 	for _, c := range chosen {
@@ -512,7 +516,7 @@ func metadata(plan Plan, deps Deps) RunMetadata {
 	m := RunMetadata{
 		SchemaVersion: RunSchemaVersion, RunID: deps.NewRunID(), StartedAt: deps.Now(), Status: RunRunning, Mode: plan.Mode,
 		Source: deps.Source, Dataset: plan.Dataset, SelectedCaseIDs: plan.SelectedCaseIDs,
-		Policy: plan.policy, EvaluatorPolicyHash: policyHash(plan.policy), LabelContractHash: labelHash(plan.contract),
+		Policy: plan.policy, EvaluatorPolicyHash: policyHash(plan.policy), LabelContractHash: labelHash(plan.task, plan.contract),
 		Sampling: Sampling{Trials: plan.Trials},
 		Controls: Controls{
 			TimeoutMs: plan.CaseTimeoutMs, MaxAttempts: 1, Concurrency: 1, AllowAPI: plan.AllowAPI, CallBudget: plan.CallBudget,
@@ -525,9 +529,14 @@ func metadata(plan Plan, deps Deps) RunMetadata {
 	return m
 }
 
-// production label 목록의 hash. 지시 문구와 무관하게 category · action · confidence 값만 봄.
-func labelHash(contract ClassificationContract) string {
+// production label 목록의 hash. 지시 문구와 무관하게 값만 봄. image-typing은 유형 목록, 나머지 task는 이전과 같은
+// category · action · confidence 목록(기존 run의 hash가 바뀌지 않음).
+func labelHash(task Task, contract ClassificationContract) string {
 	h := sha256.New()
+	if task == ImageTyping {
+		fmt.Fprintf(h, "imageType:%s\n", strings.Join(contract.ImageTypes, ","))
+		return hex.EncodeToString(h.Sum(nil))
+	}
 	for _, list := range [][]string{contract.Categories, contract.Actions, contract.Confidence} {
 		fmt.Fprintf(h, "%s\n", strings.Join(list, ","))
 	}

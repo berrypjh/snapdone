@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -285,6 +286,10 @@ func renderQuality(b *strings.Builder, q TrialQuality) {
 		renderTranslationQuality(b, q.Trial, *q.Translation)
 		return
 	}
+	if q.ImageTyping != nil {
+		renderImageTypingQuality(b, q.Trial, *q.ImageTyping)
+		return
+	}
 	c := q.Classification
 	if c == nil {
 		return
@@ -403,6 +408,38 @@ func renderTranslationQuality(b *strings.Builder, trial int, s TranslationSummar
 	fmt.Fprintf(b, "| judge | %s | — |\n", measure(s.Judge))
 	fmt.Fprintf(b, "| pass rate | %s | %d selected |\n\n", measure(s.PassRate), s.Selected)
 	fmt.Fprintf(b, "predicted %d of %d · empty translations %d · unscored %d\n\n", s.Predicted, s.Selected, s.EmptyTranslations, s.Unscored)
+}
+
+func renderImageTypingQuality(b *strings.Builder, trial int, s ImageTypingSummary) {
+	fmt.Fprintf(b, "### quality — trial %d (%s)\n\n", trial, escape(s.Policy.Version))
+	if !s.Complete {
+		fmt.Fprintf(b, "incomplete: %d not run and %d unsupported of %d selected\n\n", s.NotRun, s.Unsupported, s.Selected)
+	}
+	b.WriteString("| selected | attempted | valid predictions | contract errors | call failures | unsupported | not run | correct |\n|---|---|---|---|---|---|---|---|\n")
+	fmt.Fprintf(b, "| %d | %d | %d | %d | %d | %d | %d | %d |\n\n", s.Selected, s.Attempted, s.ValidPredictions, s.ContractErrors, s.CallFailures, s.Unsupported, s.NotRun, s.Correct)
+	b.WriteString("| metric | value | denominator |\n|---|---|---|\n")
+	fmt.Fprintf(b, "| accuracy | %s | %d selected |\n", measure(s.Accuracy), s.Selected)
+	fmt.Fprintf(b, "| answered accuracy | %s | %d valid predictions |\n", measure(s.AnsweredAccuracy), s.ValidPredictions)
+	fmt.Fprintf(b, "| macro F1 | %s | %d types with gold |\n\n", measure(s.MacroF1), len(s.Labels)-len(s.MissingLabels))
+	b.WriteString("| type | support | correct | accuracy | predicted | precision | F1 |\n|---|---|---|---|---|---|---|\n")
+	for _, label := range s.Labels {
+		t := s.Types[label]
+		fmt.Fprintf(b, "| %s | %d | %d | %s | %d | %s | %s |\n", escape(label), t.Support, t.Correct, measure(t.Accuracy), t.Predicted, measure(t.Precision), measure(t.F1))
+	}
+	columns := append(slices.Clone(s.Labels), InvalidLabel)
+	b.WriteString("\nconfusion (rows gold, columns answer; __invalid__ = no answer inside the contract)\n\n| gold |")
+	for _, column := range columns {
+		fmt.Fprintf(b, " %s |", escape(column))
+	}
+	b.WriteString("\n|---|" + strings.Repeat("---|", len(columns)) + "\n")
+	for _, row := range s.Labels {
+		fmt.Fprintf(b, "| %s |", escape(row))
+		for _, column := range columns {
+			fmt.Fprintf(b, " %d |", s.Confusion[row][column])
+		}
+		b.WriteString("\n")
+	}
+	fmt.Fprintf(b, "\n%s\n\n", escape(s.Denominators))
 }
 
 func renderCounts[K ~string](b *strings.Builder, title string, counts map[K]int) {

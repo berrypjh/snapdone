@@ -22,6 +22,7 @@ var runGoldens = []struct {
 	{"testdata/artifacts/replay-golden", ImageClassification},
 	{"testdata/artifacts/text-golden", TextExtraction},
 	{"testdata/artifacts/translation-golden", Translation},
+	{"testdata/artifacts/typing-golden", ImageTyping},
 }
 
 // comparison golden. replay-pair는 TestComparisonGolden이, 나머지는 TestComparisonGoldensForEveryShape가 생성.
@@ -30,6 +31,7 @@ var comparisonGoldens = []string{
 	"testdata/comparisons/gate-failed/comparison.json",
 	"testdata/comparisons/text-pair/comparison.json",
 	"testdata/comparisons/translation-pair/comparison.json",
+	"testdata/comparisons/typing-pair/comparison.json",
 	"testdata/comparisons/partial-pair/comparison.json",
 	"testdata/comparisons/incomparable/comparison.json",
 }
@@ -104,8 +106,8 @@ func TestArtifactV1GoldensDecode(t *testing.T) {
 			}
 			for _, v := range stored.Variants {
 				for _, q := range v.Quality {
-					branches := []bool{q.Classification != nil, q.Text != nil, q.Translation != nil}
-					want := []bool{g.task == ImageClassification, g.task == TextExtraction, g.task == Translation}
+					branches := []bool{q.Classification != nil, q.Text != nil, q.Translation != nil, q.ImageTyping != nil}
+					want := []bool{g.task == ImageClassification, g.task == TextExtraction, g.task == Translation, g.task == ImageTyping}
 					if !slices.Equal(branches, want) {
 						t.Errorf("trial %d quality branches = %v, want %v", q.Trial, branches, want)
 					}

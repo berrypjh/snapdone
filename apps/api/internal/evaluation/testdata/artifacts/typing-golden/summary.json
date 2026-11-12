@@ -1,0 +1,276 @@
+{
+  "schemaVersion": 1,
+  "runId": "typing-golden",
+  "mode": "replay",
+  "status": "partial",
+  "dataset": {
+    "name": "typing-fixture",
+    "version": 1,
+    "tier": "software-fixture",
+    "split": "dev",
+    "selectionHash": "d3611e32ac5f8ea2dcece5c22994db946024d1520345916067a7c43a3db1b79b",
+    "caseCount": 8
+  },
+  "policy": {
+    "version": "image-typing-exact-v1",
+    "requireSchemaValid": false
+  },
+  "officialEligible": false,
+  "reasons": [
+    "run is partial: some invocations did not run",
+    "mode is replay, not a live measurement",
+    "dataset tier is software-fixture, not golden-benchmark",
+    "variant tv trial 1 is incomplete"
+  ],
+  "variants": [
+    {
+      "variant": {
+        "id": "tv",
+        "version": 1,
+        "task": "image-typing",
+        "adapter": "processing",
+        "provider": "openai",
+        "model": "test-model",
+        "baseHost": "localhost:11434",
+        "contractHash": "7fb687f73db22f4b20e5a645912de07cbc5bc0e1cbe3ee352f7a7f3c27fe6c30"
+      },
+      "trials": 1,
+      "execution": {
+        "selected": 8,
+        "invocations": 8,
+        "attempted": 7,
+        "completed": 5,
+        "failed": 2,
+        "timedOut": 0,
+        "unsupported": 0,
+        "notRun": 1,
+        "cancelled": 0,
+        "missing": 0
+      },
+      "outcome": {
+        "passed": 3,
+        "failed": 2,
+        "unscored": 3
+      },
+      "quality": [
+        {
+          "trial": 1,
+          "imageTyping": {
+            "policy": {
+              "version": "image-typing-exact-v1",
+              "requireSchemaValid": false
+            },
+            "labels": [
+              "text",
+              "receipt",
+              "unsupported",
+              "ambiguous"
+            ],
+            "denominators": "accuracy = correct / selected: failed, timed-out, contract-error, unsupported, not-run, and missing invocations count as wrong; answeredAccuracy = correct / validPredictions; per type, accuracy = correct / support (recall) and precision = correct / predicted as that type",
+            "selected": 8,
+            "attempted": 7,
+            "unsupported": 0,
+            "notRun": 1,
+            "complete": false,
+            "validPredictions": 5,
+            "contractErrors": 1,
+            "callFailures": 1,
+            "correct": 3,
+            "accuracy": {
+              "availability": "measured",
+              "value": 0.375
+            },
+            "answeredAccuracy": {
+              "availability": "measured",
+              "value": 0.6
+            },
+            "macroF1": {
+              "availability": "measured",
+              "value": 0.45833333333333326
+            },
+            "missingLabels": [],
+            "types": {
+              "ambiguous": {
+                "support": 2,
+                "correct": 0,
+                "predicted": 1,
+                "accuracy": {
+                  "availability": "measured",
+                  "value": 0
+                },
+                "precision": {
+                  "availability": "measured",
+                  "value": 0
+                },
+                "f1": {
+                  "availability": "measured",
+                  "value": 0
+                }
+              },
+              "receipt": {
+                "support": 2,
+                "correct": 1,
+                "predicted": 2,
+                "accuracy": {
+                  "availability": "measured",
+                  "value": 0.5
+                },
+                "precision": {
+                  "availability": "measured",
+                  "value": 0.5
+                },
+                "f1": {
+                  "availability": "measured",
+                  "value": 0.5
+                }
+              },
+              "text": {
+                "support": 2,
+                "correct": 1,
+                "predicted": 1,
+                "accuracy": {
+                  "availability": "measured",
+                  "value": 0.5
+                },
+                "precision": {
+                  "availability": "measured",
+                  "value": 1
+                },
+                "f1": {
+                  "availability": "measured",
+                  "value": 0.6666666666666666
+                }
+              },
+              "unsupported": {
+                "support": 2,
+                "correct": 1,
+                "predicted": 1,
+                "accuracy": {
+                  "availability": "measured",
+                  "value": 0.5
+                },
+                "precision": {
+                  "availability": "measured",
+                  "value": 1
+                },
+                "f1": {
+                  "availability": "measured",
+                  "value": 0.6666666666666666
+                }
+              }
+            },
+            "confusion": {
+              "ambiguous": {
+                "__invalid__": 1,
+                "receipt": 1
+              },
+              "receipt": {
+                "ambiguous": 1,
+                "receipt": 1
+              },
+              "text": {
+                "__invalid__": 1,
+                "text": 1
+              },
+              "unsupported": {
+                "__invalid__": 1,
+                "unsupported": 1
+              }
+            },
+            "passed": 3,
+            "passRate": {
+              "availability": "measured",
+              "value": 0.375
+            }
+          }
+        }
+      ],
+      "reliability": {
+        "attempted": 7,
+        "completed": 5,
+        "wireCalls": 0,
+        "completionRate": {
+          "availability": "measured",
+          "value": 0.7142857142857143
+        },
+        "errorsByClass": {
+          "contract": 1,
+          "provider": 1
+        },
+        "errorsByKind": {
+          "contract": 1,
+          "http-status": 1
+        }
+      },
+      "latency": {
+        "definition": "adapter wall time per invocation in ms; attempted includes timed-out and failed; mean = sum/n; median averages the two middle values for even n; p95 = value at rank ceil(0.95*n) (nearest-rank)",
+        "attempted": {
+          "n": 0,
+          "meanMs": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "replay: latency is not measured"
+          },
+          "medianMs": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "replay: latency is not measured"
+          },
+          "p95Ms": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "replay: latency is not measured"
+          },
+          "note": "replay: latency is not measured"
+        },
+        "completed": {
+          "n": 0,
+          "meanMs": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "replay: latency is not measured"
+          },
+          "medianMs": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "replay: latency is not measured"
+          },
+          "p95Ms": {
+            "availability": "not-applicable",
+            "value": null,
+            "reason": "replay: latency is not measured"
+          },
+          "note": "replay: latency is not measured"
+        }
+      },
+      "cost": {
+        "wireCalls": 0,
+        "usage": {
+          "inputTokens": {
+            "availability": "unavailable",
+            "value": null,
+            "reason": "no invocation reported usage"
+          },
+          "outputTokens": {
+            "availability": "unavailable",
+            "value": null,
+            "reason": "no invocation reported usage"
+          },
+          "known": 0,
+          "unknown": 7
+        },
+        "estimated": {
+          "availability": "unavailable",
+          "value": null,
+          "reason": "no price table"
+        },
+        "actual": {
+          "availability": "unavailable",
+          "value": null,
+          "reason": "provider invoices are not read"
+        },
+        "pricing": null
+      }
+    }
+  ]
+}

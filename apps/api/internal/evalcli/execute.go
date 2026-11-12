@@ -116,7 +116,7 @@ func cmdReplay(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	if err != nil {
 		return fail(stderr, err)
 	}
-	fixture, err := evaluation.LoadReplayFixture(s.paths.under(*predictions), req.Dataset.Manifest.Task)
+	fixture, err := evaluation.LoadReplayFixture(s.paths.under(*predictions), req.Dataset.Manifest.Task, req.Contract)
 	if err != nil {
 		return fail(stderr, err)
 	}

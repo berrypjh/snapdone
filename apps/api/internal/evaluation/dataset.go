@@ -362,13 +362,16 @@ func readinessOf(manifest Manifest, cases []LoadedCase, contract ClassificationC
 				if c.Expected.Classification != nil {
 					s.EligiblePerCategory[c.Expected.Classification.Category]++
 				}
+				if c.Expected.ImageTyping != nil {
+					s.EligiblePerCategory[c.Expected.ImageTyping.ImageType]++
+				}
 			}
 		}
 		if s.Eligible < s.Cases {
 			r.Reasons = append(r.Reasons, fmt.Sprintf("%s: %d of %d cases eligible", split, s.Eligible, s.Cases))
 		}
-		if manifest.Task == ImageClassification {
-			for _, category := range contract.Categories {
+		if labels := readinessLabels(manifest.Task, contract); labels != nil {
+			for _, category := range labels {
 				if s.EligiblePerCategory[category] < s.TargetPerCategory {
 					r.Reasons = append(r.Reasons, fmt.Sprintf("%s: %s has %d of %d eligible", split, category, s.EligiblePerCategory[category], s.TargetPerCategory))
 				}
@@ -380,6 +383,17 @@ func readinessOf(manifest Manifest, cases []LoadedCase, contract ClassificationC
 	}
 	r.BenchmarkReady = len(r.Reasons) == 0
 	return r
+}
+
+// label마다 목표 수를 보는 task의 label 목록. 분류는 category, 유형 판단은 유형. 나머지는 nil(전체 수로 봄).
+func readinessLabels(task Task, contract ClassificationContract) []string {
+	switch task {
+	case ImageClassification:
+		return contract.Categories
+	case ImageTyping:
+		return contract.ImageTypes
+	}
+	return nil
 }
 
 type SelectOptions struct {

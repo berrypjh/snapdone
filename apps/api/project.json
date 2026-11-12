@@ -96,7 +96,7 @@
       "cache": false,
       "options": {
         "cwd": "apps/api",
-        "command": "go test ./cmd/eval ./internal/evalcli ./internal/evaluation/... -count=1 && go run ./cmd/eval validate --dataset sample-classification && go run ./cmd/eval validate --dataset sample-text-extraction && go run ./cmd/eval validate --dataset sample-translation"
+        "command": "go test ./cmd/eval ./internal/evalcli ./internal/evaluation/... -count=1 && go run ./cmd/eval validate --dataset sample-classification && go run ./cmd/eval validate --dataset sample-text-extraction && go run ./cmd/eval validate --dataset sample-translation && go run ./cmd/eval validate --dataset sample-image-typing && go run ./cmd/eval validate --dataset sample-receipt-extraction"
       }
     }
   }

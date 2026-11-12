@@ -154,7 +154,7 @@ func TestReplayTranslation(t *testing.T) {
 	}
 }
 
-// tools/evals의 sample은 세 task 모두 저장소의 파일만으로 CLI replay 가능. 호출 없이 task에 맞는 요약 출력.
+// tools/evals의 sample은 네 task 모두 저장소의 파일만으로 CLI replay 가능. 호출 없이 task에 맞는 요약 출력.
 func TestPublicReplayDemos(t *testing.T) {
 	provider := &fakeProvider{}
 	stub(t, provider)
@@ -166,8 +166,12 @@ func TestPublicReplayDemos(t *testing.T) {
 	}{
 		{"sample-classification", "replay-example", "sample-classification.jsonl", nil, "classification"},
 		{"sample-text-extraction", "text-extraction-replay", "sample-text-extraction.jsonl", nil, "text"},
+		// lab writer가 smoke 답으로 쓴 원문 + 영수증 필드 기록. text와 fields를 함께 채점.
+		{"sample-receipt-extraction", "text-extraction-replay", "sample-receipt-extraction.jsonl", nil, "text"},
 		// reference가 사람 검토 전(draft)이라 명시적으로 허용. 요약에는 공식 benchmark가 아니라고 기재.
 		{"sample-translation", "translation-replay", "sample-translation.jsonl", []string{"--allow-drafts"}, "translation"},
+		// lab writer가 smoke 답으로 쓴 유형 판단 기록. 계약 밖 답(document)은 failure class contract인 failed 기록.
+		{"sample-image-typing", "image-typing-replay", "sample-image-typing.jsonl", nil, "imageTyping"},
 		// Python 연구 workspace(tools/evals/lab)의 writer가 쓴 기록. Python이 쓰고 Go가 읽는 경계가 그대로인지 확인.
 		{"sample-classification", "replay-example", "lab-example.jsonl", nil, "classification"},
 	}

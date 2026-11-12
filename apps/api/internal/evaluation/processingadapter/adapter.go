@@ -21,10 +21,13 @@ import (
 	"snapdone/api/internal/processing"
 )
 
-// production 분류 계약에서 평가가 채점에 쓰는 만큼만 옮김. 목록은 production이 정본.
+// production 분류 · 유형 판단 계약에서 평가가 채점에 쓰는 만큼만 옮김. 목록은 production이 정본.
 func Contract() evaluation.ClassificationContract {
-	c := processing.DescribeContract()
-	return evaluation.ClassificationContract{Hash: c.Hash, Categories: c.Categories, Actions: c.Actions, Confidence: c.Confidence}
+	c, t := processing.DescribeContract(), processing.DescribeTypingContract()
+	return evaluation.ClassificationContract{
+		Hash: c.Hash, Categories: c.Categories, Actions: c.Actions, Confidence: c.Confidence,
+		TypingHash: t.Hash, ImageTypes: t.Labels,
+	}
 }
 
 // Run이 live · 지원 variant마다 부르는 생성자. key는 manifest의 APIKeyEnv가 가리키는 환경변수에서 이때 읽고

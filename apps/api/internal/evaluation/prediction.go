@@ -23,4 +23,20 @@ type ClassificationContract struct {
 	Categories []string
 	Actions    []string
 	Confidence []string
+	// production 유형 판단(Typer) 계약. 분류 hash · label hash에 섞지 않음 — image-typing만 씀.
+	TypingHash string
+	ImageTypes []string
+}
+
+// task의 production 계약 hash. variant manifest의 expectedContractHash와 대조. image-typing만 유형 판단 계약.
+func (c ClassificationContract) hashFor(task Task) string {
+	if task == ImageTyping {
+		return c.TypingHash
+	}
+	return c.Hash
+}
+
+// 유형 판단 예측. production Typing 값 하나이고 confidence는 없음.
+type ImageTypingPrediction struct {
+	ImageType string `json:"imageType"`
 }

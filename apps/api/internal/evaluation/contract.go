@@ -25,9 +25,12 @@ const (
 	TextExtraction Task = "text-extraction"
 	// 원문 텍스트 → 번역. production 코드는 아직 없음.
 	Translation Task = "translation"
+	// 사진 한 장 → 제품 처리 유형(text · receipt · unsupported · ambiguous). production Typer.TypeImage의 계약.
+	// 분류(image-classification)와 다른 지시 · 다른 답이고, confidence가 없음.
+	ImageTyping Task = "image-typing"
 )
 
-var tasks = []Task{ImageClassification, TextExtraction, Translation}
+var tasks = []Task{ImageClassification, TextExtraction, Translation, ImageTyping}
 
 // dev는 지시를 고치며 반복해서 보는 몫, validation은 고른 뒤 확인하는 몫, held-out은 마지막에만 보는 몫.
 type Split string
@@ -158,6 +161,12 @@ type Expected struct {
 	Classification *ClassificationExpected `json:"classification,omitempty"`
 	TextExtraction *TextExpected           `json:"textExtraction,omitempty"`
 	Translation    *TranslationExpected    `json:"translation,omitempty"`
+	ImageTyping    *ImageTypingExpected    `json:"imageTyping,omitempty"`
+}
+
+// 유형 판단 정답 — 제품 유형 하나. 값은 ClassificationContract.ImageTypes 안.
+type ImageTypingExpected struct {
+	ImageType string `json:"imageType"`
 }
 
 // 번역 정답 — 승인된 reference 하나 이상. 어느 것과든 같으면 exact match. 의미 유사도 점수 없음.
@@ -356,7 +365,7 @@ func (ref ImageRef) validate() error {
 // Task에 맞는 정답 하나만 있는지, 분류 정답이 production 계약 안의 값인지.
 func (e Expected) Validate(task Task, contract ClassificationContract) error {
 	set := 0
-	for _, present := range []bool{e.Classification != nil, e.TextExtraction != nil, e.Translation != nil} {
+	for _, present := range []bool{e.Classification != nil, e.TextExtraction != nil, e.Translation != nil, e.ImageTyping != nil} {
 		if present {
 			set++
 		}
@@ -371,6 +380,8 @@ func (e Expected) Validate(task Task, contract ClassificationContract) error {
 		return e.TextExtraction.validate("expected.textExtraction")
 	case task == Translation && e.Translation != nil:
 		return e.Translation.validate("expected.translation")
+	case task == ImageTyping && e.ImageTyping != nil:
+		return imageTypeIn("expected.imageTyping.imageType", e.ImageTyping.ImageType, contract)
 	}
 	return fmt.Errorf("evaluation: expected does not match task %s", task)
 }
@@ -496,6 +507,14 @@ func (t TextExpected) validate(field string) error {
 		}
 	}
 	return errors.Join(checks...)
+}
+
+// 유형 값이 production 유형 판단 계약 안인지. 계약이 비어 있으면 검사할 수 없으므로 오류.
+func imageTypeIn(field, value string, contract ClassificationContract) error {
+	if len(contract.ImageTypes) == 0 {
+		return fmt.Errorf("evaluation: %s needs the production typing contract", field)
+	}
+	return oneOf(field, value, contract.ImageTypes)
 }
 
 // 파일 이름 · 경로에 그대로 쓸 수 있는 식별자.

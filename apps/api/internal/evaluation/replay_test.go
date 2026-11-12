@@ -23,7 +23,7 @@ func TestLoadReplayFixture(t *testing.T) {
 		`{"variantId":"v","caseId":"a","trial":2,"status":"timed-out","failure":{"class":"timeout","kind":"timeout","message":"request timed out"}}`,
 		`{"variantId":"v","caseId":"b","status":"failed"}`,
 	)
-	fixture, err := LoadReplayFixture(path, ImageClassification)
+	fixture, err := LoadReplayFixture(path, ImageClassification, contract)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestLoadReplayFixture(t *testing.T) {
 // 텍스트 기록은 text · fields · targetLanguage를 옮기고, task에 맞지 않는 필드는 거절.
 func TestLoadReplayFixtureTextRecords(t *testing.T) {
 	path := writeFixture(t, `{"variantId":"v","caseId":"a","text":"hello","fields":{"title":"hello"}}`)
-	fixture, err := LoadReplayFixture(path, TextExtraction)
+	fixture, err := LoadReplayFixture(path, TextExtraction, contract)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestLoadReplayFixtureTextRecords(t *testing.T) {
 		t.Errorf("text observation = %+v", obs)
 	}
 	translated := writeFixture(t, `{"variantId":"v","caseId":"a","text":"안녕","targetLanguage":"ko"}`)
-	fixture, err = LoadReplayFixture(translated, Translation)
+	fixture, err = LoadReplayFixture(translated, Translation, contract)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestLoadReplayFixtureRejects(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			path := writeFixture(t, c.line)
-			_, err := LoadReplayFixture(path, c.task)
+			_, err := LoadReplayFixture(path, c.task, contract)
 			if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), filepath.Base(path)+" line ") {
 				t.Errorf("err = %v, want %q naming the file and line", err, c.want)
 			}
@@ -106,7 +106,7 @@ func TestReplayFixtureUnmatched(t *testing.T) {
 		`{"variantId":"other","caseId":"a",`+prediction+`}`,
 		`{"variantId":"v","caseId":"a","trial":2,`+prediction+`}`,
 	)
-	fixture, err := LoadReplayFixture(path, ImageClassification)
+	fixture, err := LoadReplayFixture(path, ImageClassification, contract)
 	if err != nil {
 		t.Fatal(err)
 	}
