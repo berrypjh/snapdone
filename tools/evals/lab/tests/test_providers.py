@@ -9,7 +9,7 @@ import httpx2
 import pytest
 
 from snapdone_eval_lab.experiments import VOCABULARY
-from snapdone_eval_lab.providers import MAX_RETRIES, anthropic_client, call_anthropic, call_openai_compatible, result_schema
+from snapdone_eval_lab.providers import MAX_RETRIES, BudgetExhausted, CallBudget, anthropic_client, call_anthropic, call_openai_compatible, result_schema
 
 ANSWER = {"category": "event", "facts": [{"label": "날짜", "value": "2026-10-03"}], "suggestedAction": "add_to_calendar", "confidence": "high"}
 SECRET = "sk-test-never-print"
@@ -86,8 +86,8 @@ def test_openai_compatible_call_and_envelope(monkeypatch: pytest.MonkeyPatch):
     assert "Authorization" not in seen["headers"], "no key means no header, as for a local server"
 
 
-def test_one_anthropic_call_can_send_up_to_three_http_requests(monkeypatch: pytest.MonkeyPatch):
-    """max_calls는 호출(case) 수다. SDK 재시도는 그 안에서 일어나고 세지 않는다 — 이 테스트가 그 사실을 고정한다."""
+def test_one_anthropic_call_sends_at_most_one_http_request(monkeypatch: pytest.MonkeyPatch):
+    """연구 호출은 SDK 재시도를 끈다. 호출 예산(논리 호출 수)이 곧 HTTP 요청 상한이다 — 실제 SDK transport로 고정한다."""
     monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
     requests = []
 
@@ -98,7 +98,15 @@ def test_one_anthropic_call_can_send_up_to_three_http_requests(monkeypatch: pyte
     client = anthropic_client(SECRET, http_client=httpx2.Client(transport=httpx2.MockTransport(handler)))
     raw = call_anthropic("m", "p", "r", b"x", "image/png", {}, client=client)
     assert raw.error == "provider returned HTTP 500"
-    assert len(requests) == 1 + MAX_RETRIES == 3
+    assert MAX_RETRIES == 0 and len(requests) == 1
+
+
+def test_call_budget_refuses_past_its_limit():
+    budget = CallBudget(1)
+    budget.spend()
+    with pytest.raises(BudgetExhausted):
+        budget.spend()
+    assert budget.used == 1
 
 
 def test_text_only_calls_send_no_image(monkeypatch: pytest.MonkeyPatch):

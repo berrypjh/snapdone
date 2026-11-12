@@ -1,23 +1,26 @@
 """합성 fixture 이미지를 그린다. 커밋한 PNG와 case의 sha256이 정본이고, 이 스크립트는 만든 방법의 기록이다.
 
 글꼴은 macOS 시스템 글꼴을 쓴다. 다른 기계에서 다시 그리면 byte가 달라질 수 있으므로, 다시 그렸으면 case의 sha256도 함께 고친다.
-실행(저장소 루트): uv --directory tools/evals/lab run python scripts/render_fixtures.py
+실행(저장소 루트): uv --directory tools/evals/lab run python scripts/render_fixtures.py [ocr] [typing] [receipts]
+인자가 없으면 전부 그린다. 이미 커밋한 이미지를 다시 그리지 않으려면 필요한 대상만 고른다.
 """
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from PIL import Image  # noqa: E402
+from PIL import Image, ImageFilter  # noqa: E402
 
 LAB = Path(__file__).resolve().parents[1]
 EVALS = LAB.parent
 OCR = EVALS / "datasets" / "sample-ocr-boundaries" / "fixtures"
-TYPING = LAB / "fixtures" / "sample-image-typing" / "fixtures"
+TYPING = EVALS / "datasets" / "sample-image-typing" / "fixtures"
+RECEIPTS = EVALS / "datasets" / "sample-receipt-extraction" / "fixtures"
 
 FONTS = {"en": "DejaVu Sans", "ko": "Apple SD Gothic Neo", "ja": "Hiragino Sans", "zh": "PingFang SC"}
 
@@ -29,6 +32,15 @@ TEXT_IMAGES = {
     "zh-hours.png": ("zh", ["营业时间", "上午10点至晚上9点"]),
     "receipt-card.png": ("ko", ["카페 봄날", "2026-03-02 14:05", "아메리카노 2  9,000", "합계  9,000원", "신용카드 승인 완료"]),
     "invoice-unpaid.png": ("ko", ["주문서", "주문번호 A-1024", "노트 3권  6,000", "합계  6,000원", "결제 방법 선택"]),
+}
+
+
+# 합성 영수증. 헷갈리는 값(공급가액과 합계, 결제일과 출력일, 소수점 금액, 인쇄되지 않은 값)을 일부러 넣는다.
+RECEIPT_IMAGES = {
+    "receipt-supply-total.png": ("ko", ["그린마트", "2026-03-02 18:20", "공급가액  10,000", "부가세  1,000", "합계  11,000원", "신한카드 승인"]),
+    "receipt-paid-printed-date.png": ("ko", ["북카페 소소", "결제일 2026-03-02", "출력일 2026-03-05", "라떼 1  5,500", "합계  5,500원", "현금"]),
+    "receipt-usd-decimal.png": ("en", ["CORNER DELI", "2026-03-04", "Sandwich  10.00", "Tax  2.50", "TOTAL USD 12.50", "VISA"]),
+    "receipt-no-currency.png": ("en", ["NIGHT KIOSK", "Gum  1.50", "Water  2.00", "TOTAL $ 3.50"]),
 }
 
 
@@ -57,7 +69,27 @@ def crop_top(source: Path, path: Path, fraction: float) -> None:
         image.crop((0, 0, image.width, int(image.height * fraction))).save(path)
 
 
-def main() -> None:
+def blur(source: Path, path: Path, radius: float) -> None:
+    """읽을 수 없게 흐린 변형. 원본은 남기지 않는다(정답 원문이 없는 이미지)."""
+    with Image.open(source) as image:
+        image.filter(ImageFilter.GaussianBlur(radius)).save(path)
+
+
+def render_receipts() -> None:
+    RECEIPTS.mkdir(parents=True, exist_ok=True)
+    for name, (language, lines) in RECEIPT_IMAGES.items():
+        render_text(RECEIPTS / name, language, lines)
+    sharp = RECEIPTS / "unreadable-source.png"
+    render_text(sharp, "ko", ["동네분식", "2026-03-06", "떡볶이 1  4,000", "합계  4,000원", "현금"])
+    blur(sharp, RECEIPTS / "receipt-unreadable.png", 9)
+    sharp.unlink()
+
+
+def main(targets: set[str]) -> None:
+    if "receipts" in targets:
+        render_receipts()
+    if "ocr" not in targets and "typing" not in targets:
+        return
     OCR.mkdir(parents=True, exist_ok=True)
     TYPING.mkdir(parents=True, exist_ok=True)
     for name in ("en-hours.png", "ja-menu.png", "mixed-ko-en.png", "zh-hours.png"):
@@ -71,4 +103,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(set(sys.argv[1:]) or {"ocr", "typing", "receipts"})

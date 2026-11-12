@@ -1,0 +1,8 @@
+{
+  "note": "smoke: 사람이 직접 쓴 고정 답. 모델 출력이 아니고 품질 근거가 아니다. 파이프라인(해석 · 상태 · replay)을 확인하는 데만 쓴다.",
+  "answers": {
+    "en-hours": "{\"category\": \"foreign_text\", \"facts\": [], \"suggestedAction\": \"translate\", \"confidence\": \"high\"}",
+    "ja-menu": "{\"category\": \"foreign_text\", \"facts\": [], \"suggestedAction\": \"translate\", \"confidence\": \"medium\"}",
+    "receipt-card": "{\"category\": \"receipt\", \"facts\": [{\"label\": \"합계\", \"value\": \"9000\"}], \"suggestedAction\": \"record_expense\", \"confidence\": \"high\"}"
+  }
+}

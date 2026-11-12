@@ -3,7 +3,7 @@
   "name": "sample-image-typing",
   "version": 1,
   "task": "image-typing",
-  "tier": "research-fixture",
+  "tier": "software-fixture",
   "license": "CC0-1.0",
   "guideline": "sample-image-typing",
   "splits": {

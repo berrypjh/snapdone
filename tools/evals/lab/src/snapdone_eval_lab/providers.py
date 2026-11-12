@@ -30,8 +30,29 @@ OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1"
 # production은 답을 작게 유지한다. 16000이면 facts가 잘리지 않을 여유가 있다.
 MAX_TOKENS = 16000
 TIMEOUT_SECONDS = 90.0
-# anthropic SDK 재시도 횟수. 호출 한 번이 HTTP 요청 최대 1 + MAX_RETRIES번이다. OpenAI 호환 호출은 재시도하지 않는다.
-MAX_RETRIES = 2
+# anthropic SDK 재시도 횟수. 연구 호출은 자동 재시도하지 않아 논리 호출 한 번이 HTTP 요청 최대 한 번이다.
+# OpenAI 호환 호출도 재시도하지 않는다. 그래서 호출 예산(CallBudget)이 곧 HTTP 요청 상한이다.
+MAX_RETRIES = 0
+
+
+class BudgetExhausted(Exception):
+    """호출 예산을 다 써서 부르지 않았다. 실패가 아니라 미실행(not-run)이다."""
+
+
+@dataclass
+class CallBudget:
+    """notebook 실행 계획 하나가 함께 쓰는 공급자 호출 상한. 금액 상한이 아니다.
+
+    `spend()`는 공급자를 부르기 직전에 한 번 부른다. 재시도가 0이라 쓴 수가 실제 HTTP 요청 수의 상한이다.
+    """
+
+    limit: int
+    used: int = 0
+
+    def spend(self) -> None:
+        if self.used >= self.limit:
+            raise BudgetExhausted(f"call budget {self.limit} is used up")
+        self.used += 1
 
 
 @dataclass(frozen=True)
@@ -110,7 +131,7 @@ def call_anthropic(
 ) -> RawResponse:
     """공식 SDK로 Messages API를 한 번 부른다. `image`가 None이면 텍스트만 보낸다(번역). `client`는 테스트용으로 주입할 수 있다.
 
-    SDK는 실패한 요청을 `max_retries=2`만큼 다시 보낸다. 이 함수 한 번이 HTTP 요청 최대 3번이다.
+    SDK 재시도는 `MAX_RETRIES`(0)라 이 함수 한 번이 HTTP 요청 최대 한 번이다.
     """
     import anthropic
 

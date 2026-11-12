@@ -49,6 +49,8 @@ class Record:
     text: str | None = None
     fields: dict[str, str] | None = None
     target_language: str | None = None
+    # image-typing 답. 계약 안의 값만 completed로 쓰고, 계약 밖 답은 failure class contract인 failed 기록으로 쓴다.
+    image_type: str | None = None
     failure: Failure | None = None
     # 분류만: {"examples": [{"caseId", "category", "similarity"}]}와
     # {"firstModel", "firstConfidence", "escalated"}를 run이 기록한 그대로.
@@ -66,6 +68,7 @@ FIELDS = (
     ("text", "text"),
     ("fields", "fields"),
     ("targetLanguage", "target_language"),
+    ("imageType", "image_type"),
     ("failure", "failure"),
     ("retrieval", "retrieval"),
     ("cascade", "cascade"),
@@ -117,10 +120,10 @@ def validate(record: Record) -> None:
         raise ValueError("trial starts at 1")
     if record.status not in STATUSES:
         raise ValueError(f"status {record.status!r} is not one of {STATUSES}")
-    has_prediction, has_text = record.prediction is not None, record.text is not None
-    if has_prediction and has_text:
-        raise ValueError("a record carries a classification prediction or text, not both")
-    if (record.status == "completed") != (has_prediction or has_text):
+    has_prediction, has_text, has_type = record.prediction is not None, record.text is not None, record.image_type is not None
+    if has_prediction + has_text + has_type > 1:
+        raise ValueError("a record carries one output: a classification prediction, text, or an imageType")
+    if (record.status == "completed") != (has_prediction or has_text or has_type):
         raise ValueError("a completed record has its output and a failed one has none")
     if record.failure is not None and record.status == "completed":
         raise ValueError("a completed record has no failure")

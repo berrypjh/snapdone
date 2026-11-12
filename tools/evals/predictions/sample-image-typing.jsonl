@@ -1,0 +1,4 @@
+{"variantId": "image-typing-replay", "caseId": "ambiguous-invoice", "trial": 1, "status": "failed", "failure": {"class": "contract", "kind": "contract", "message": "imageType is outside the vocabulary"}}
+{"variantId": "image-typing-replay", "caseId": "receipt-card", "trial": 1, "status": "completed", "imageType": "receipt"}
+{"variantId": "image-typing-replay", "caseId": "text-notice", "trial": 1, "status": "completed", "imageType": "text"}
+{"variantId": "image-typing-replay", "caseId": "unsupported-shapes", "trial": 1, "status": "completed", "imageType": "unsupported"}

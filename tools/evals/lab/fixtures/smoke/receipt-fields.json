@@ -1,0 +1,7 @@
+{
+  "note": "smoke: 사람이 직접 쓴 고정 답. 모델 출력이 아니고 품질 근거가 아니다. 파이프라인(해석 · 상태 · replay)을 확인하는 데만 쓴다.",
+  "answers": {
+    "receipt-card": "{\"readable\": true, \"merchant\": {\"value\": \"카페 봄날\", \"candidates\": [], \"resolved\": true}, \"date\": {\"value\": \"2026-03-02\", \"candidates\": [], \"resolved\": true}, \"total\": {\"value\": \"9000\", \"candidates\": [], \"resolved\": true}, \"currency\": {\"value\": \"KRW\", \"candidates\": [], \"resolved\": true}, \"paymentMethod\": {\"value\": \"신용카드\", \"candidates\": [], \"resolved\": true}}",
+    "ambiguous-invoice": "{\"readable\": true, \"merchant\": {\"value\": \"주문서\", \"candidates\": [], \"resolved\": true}, \"date\": {\"value\": null, \"candidates\": [], \"resolved\": false}, \"total\": {\"value\": \"9,000\", \"candidates\": [], \"resolved\": true}, \"currency\": {\"value\": null, \"candidates\": [], \"resolved\": false}, \"paymentMethod\": {\"value\": null, \"candidates\": [], \"resolved\": false}}"
+  }
+}

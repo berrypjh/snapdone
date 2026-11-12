@@ -66,6 +66,8 @@ class CaseRecord:
     upstream: dict[str, Any] | None = None
     # 연쇄 진단에서 같은 원문을 가진 gold case. {"dataset", "caseId"}.
     gold: dict[str, Any] | None = None
+    # 모델에 보낸 입력의 sha256(이미지 byte 또는 원문 텍스트). 이 필드가 생기기 전의 기록에는 없다.
+    input_sha256: str | None = None
 
     def __post_init__(self) -> None:
         if self.state not in STATES:
@@ -103,9 +105,9 @@ def records_frame(records: list[CaseRecord]) -> pd.DataFrame:
 
 
 def unique_run_id(base: str, out: Path) -> str:
-    """out에 아직 없는 run id. 다시 실행해도 앞 run 파일을 덮어쓰지 않는다(base, base-2, base-3 ...)."""
+    """out에 아직 없는 run id(파일 `<id>.*`도 디렉터리 `<id>`도 없다). 다시 실행해도 앞 run을 덮어쓰지 않는다(base, base-2, ...)."""
     candidate, n = base, 1
-    while any(out.glob(f"{candidate}.*")):
+    while (out / candidate).exists() or any(out.glob(f"{candidate}.*")):
         n += 1
         candidate = f"{base}-{n}"
     return candidate
@@ -113,6 +115,17 @@ def unique_run_id(base: str, out: Path) -> str:
 
 def text_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def case_hash(case: dict[str, Any]) -> str:
+    """dataset case 한 줄 내용의 sha256(key 정렬). 정답 · 이미지 참조 · 언어가 바뀌면 달라진다."""
+    return text_hash(json.dumps(case, sort_keys=True, ensure_ascii=False))
+
+
+def selection_hash(dataset: str, version: int, split: str, case_ids: list[str]) -> str:
+    """lab이 고른 case 묶음의 sha256. Go의 selectionHash와 다른 lab 자체 값이다(같은 선택인지 비교하는 데만 쓴다)."""
+    body = json.dumps({"dataset": dataset, "version": version, "split": split, "caseIds": sorted(case_ids)}, sort_keys=True)
+    return text_hash(body)
 
 
 def environment(root: Path | None = None) -> dict[str, Any]:

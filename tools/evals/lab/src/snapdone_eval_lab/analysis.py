@@ -7,6 +7,8 @@ F1 · 채점 대상 여부 · gate는 `pnpm eval replay` 뒤 Go가 자기 채점
 
 from __future__ import annotations
 
+import difflib
+
 import pandas as pd
 
 from .datasets import Dataset
@@ -138,3 +140,154 @@ def research_category_match_rate(frame: pd.DataFrame) -> float:
     if frame.empty:
         return float("nan")
     return float((frame["predicted_category"] == frame["gold_category"]).sum() / len(frame))
+
+
+# ---- 연구 기록(runner.LabRun.records)으로 하는 진단 ------------------------------------------------------------
+
+
+def output_value(records: pd.DataFrame, key: str) -> pd.Series:
+    """기록의 디코딩한 답에서 값 하나. 계약 밖 답도 원래 값으로 보이고, 답이 없으면 빈 값이다."""
+    return records["output"].map(lambda o: o.get(key) if isinstance(o, dict) else None)
+
+
+def with_gold(records: pd.DataFrame, dataset_frame: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
+    """기록 옆에 dataset의 정답 열을 붙인다. 기록에 없는 case는 붙이지 않는다."""
+    gold = dataset_frame.reindex(columns=["id", *columns]).rename(columns={"id": "case_id"})
+    return records.merge(gold, on="case_id", how="left")
+
+
+def label_table(frame: pd.DataFrame, gold: str, answer: str) -> pd.DataFrame:
+    """RESEARCH-ONLY DIAGNOSTIC: 정답 × 답. 답이 없는 행은 `(상태)` 칸으로 남아 빠지는 것이 없다."""
+    if frame.empty:
+        return pd.DataFrame()
+    shown = frame[answer].where(frame[answer].notna(), "(" + frame["state"].astype(str) + ")")
+    return pd.crosstab(frame[gold].fillna("(no gold)"), shown, rownames=["gold"], colnames=["answer"])
+
+
+def text_diff(gold: str, answer: str, names: tuple[str, str] = ("gold", "answer")) -> str:
+    """두 글의 줄 단위 차이. 같으면 빈 문자열이다. 점수가 아니다."""
+    return "\n".join(difflib.unified_diff(gold.splitlines(), answer.splitlines(), *names, lineterm=""))
+
+
+def states_by_tag(records: pd.DataFrame, dataset_frame: pd.DataFrame) -> pd.DataFrame:
+    """RESEARCH-ONLY DIAGNOSTIC: `이름:값` 태그(언어 · 레이아웃 · 경계)별 상태 수."""
+    if records.empty:
+        return pd.DataFrame()
+    tags = dataset_frame.reindex(columns=["id", "tags"]).rename(columns={"id": "case_id"})
+    frame = records.merge(tags, on="case_id").explode("tags")
+    frame = frame[frame["tags"].str.contains(":", na=False)]
+    if frame.empty:
+        return pd.DataFrame()
+    return frame.pivot_table(index="tags", columns="state", values="case_id", aggfunc="count", fill_value=0)
+
+
+RECEIPT_COLUMNS = ["candidate", "case_id", "trial", "field", "value", "candidates", "resolved"]
+
+
+def receipt_fields(records: pd.DataFrame) -> pd.DataFrame:
+    """답한 영수증 필드를 필드마다 한 행으로. 계약 밖 답은 여기 없고 실패 표에 있다."""
+    rows = []
+    for r in records.itertuples():
+        fields = r.output.get("receipt") if isinstance(r.output, dict) else None
+        for name, field in (fields or {}).items():
+            rows.append({"candidate": r.candidate, "case_id": r.case_id, "trial": r.trial, "field": name, **field})
+    return pd.DataFrame(rows, columns=RECEIPT_COLUMNS)
+
+
+TRANSLATION_COLUMNS = ["candidate", "case_id", "trial", "input", "state", "gold_case", "source_text", "answer", "references", "critical_spans", "problem"]
+
+
+def translation_rows(records: pd.DataFrame, translation_cases: list[dict]) -> pd.DataFrame:
+    """번역 답 옆에 gold 원문 · reference · 중요 구간. 연쇄 기록은 `gold.caseId`로 짝을 찾는다. 보기용이고 점수가 아니다."""
+    by_id = {c["id"]: c for c in translation_cases}
+    rows = []
+    for r in records.itertuples():
+        gold_id = r.gold["caseId"] if isinstance(r.gold, dict) else r.case_id
+        case = by_id.get(gold_id, {})
+        expected = case.get("expected", {}).get("translation", {})
+        rows.append({
+            "candidate": r.candidate, "case_id": r.case_id, "trial": r.trial, "input": r.input, "state": r.state, "gold_case": gold_id,
+            "source_text": case.get("input", {}).get("text", {}).get("sourceText"),
+            "answer": r.output.get("text") if isinstance(r.output, dict) and r.state == "answered" else None,
+            "references": list(expected.get("references", [])),
+            "critical_spans": expected.get("criticalSpans", []),
+            "problem": r.problem,
+        })
+    return pd.DataFrame(rows, columns=TRANSLATION_COLUMNS)
+
+
+# ---- OCR · 필드 사례 진단. 판정이 아니다 — 점수와 pass는 Go(text-pass-v1)가 낸다 ----------------------------------
+
+ALIGNMENT_COLUMNS = ["op", "gold", "answer"]
+
+
+def char_alignment(gold: str, answer: str) -> pd.DataFrame:
+    """정답과 답의 문자 단위 차이: 누락(delete) · 추가(insert) · 치환(replace). 같은 구간은 빼고, 정규화하지 않은 원문 그대로 본다."""
+    matcher = difflib.SequenceMatcher(a=gold, b=answer, autojunk=False)
+    rows = [{"op": op, "gold": gold[i1:i2], "answer": answer[j1:j2]} for op, i1, i2, j1, j2 in matcher.get_opcodes() if op != "equal"]
+    return pd.DataFrame(rows, columns=ALIGNMENT_COLUMNS)
+
+
+def reading_order(gold: str, answer: str) -> str:
+    """줄 단위 읽기 순서 진단: same(순서까지 같음) · reordered(같은 줄들이 다른 순서) · different(줄 내용이 다름)."""
+    gold_lines, answer_lines = [line.strip() for line in gold.splitlines()], [line.strip() for line in answer.splitlines()]
+    if gold_lines == answer_lines:
+        return "same"
+    if sorted(gold_lines) == sorted(answer_lines):
+        return "reordered"
+    return "different"
+
+
+FIELD_DIAGNOSTIC_COLUMNS = ["candidate", "case_id", "trial", "field", "product_field", "in_contract", "accepted", "answer", "resolved", "candidates"]
+
+
+def field_diagnostics(records: pd.DataFrame, dataset_cases: list[dict], field_ids: dict[str, str]) -> pd.DataFrame:
+    """답한 필드와 정답 계약을 나란히 둔다. `in_contract`가 거짓인데 값이 있으면 정답 계약에 없는 초과 필드(값 생성 의심)다.
+
+    정답 계약이 완전한지(인쇄되지 않은 값이 빠짐없이 '없음'으로 적혔는지)는 dataset이 보장하지 않으므로 FP로 세지 않는다.
+    """
+    contract = {c["id"]: {f["id"]: f["acceptedValues"] for f in c["expected"].get("textExtraction", {}).get("fields", [])} for c in dataset_cases}
+    rows = []
+    for r in records.itertuples():
+        receipt = r.output.get("receipt") if isinstance(r.output, dict) else None
+        if not receipt:
+            continue
+        for product_name, field in receipt.items():
+            field_id = field_ids[product_name]
+            accepted = contract.get(r.case_id, {}).get(field_id)
+            rows.append({
+                "candidate": r.candidate, "case_id": r.case_id, "trial": r.trial, "field": field_id, "product_field": product_name,
+                "in_contract": accepted is not None, "accepted": accepted, "answer": field["value"], "resolved": field["resolved"], "candidates": field["candidates"],
+            })
+    return pd.DataFrame(rows, columns=FIELD_DIAGNOSTIC_COLUMNS)
+
+
+def extra_fields(diagnostics: pd.DataFrame) -> pd.DataFrame:
+    """정답 계약에 없는 필드에 값을 낸 행. Go 점수에 들어가지 않는 사례별 진단이다."""
+    return diagnostics[~diagnostics["in_contract"].astype(bool) & diagnostics["answer"].notna()]
+
+
+CHAIN_COLUMNS = ["candidate", "case_id", "trial", "state", "problem", "upstream_run", "upstream_state", "gold_case", "ocr_text", "gold_source", "ocr_equals_gold_source", "translation", "references"]
+
+
+def chain_rows(records: pd.DataFrame, translation_cases: list[dict]) -> pd.DataFrame:
+    """RESEARCH-ONLY DIAGNOSTIC: 연쇄(OCR 출력 → 번역) 한 행씩. 실제 OCR 원문을 gold 원문 옆에 두어 OCR 오류가 번역 앞에서 보이게 한다.
+
+    gold 원문 번역 점수(Go translation replay)에 합치지 않는다. `ocr_equals_gold_source`는 글자 그대로 같은지일 뿐이다.
+    """
+    by_id = {c["id"]: c for c in translation_cases}
+    rows = []
+    for r in records.itertuples():
+        up = r.upstream if isinstance(r.upstream, dict) else {}
+        gold_id = r.gold["caseId"] if isinstance(r.gold, dict) else None
+        case = by_id.get(gold_id, {})
+        source = case.get("input", {}).get("text", {}).get("sourceText")
+        ocr_text = up.get("text")
+        rows.append({
+            "candidate": r.candidate, "case_id": r.case_id, "trial": r.trial, "state": r.state, "problem": r.problem,
+            "upstream_run": up.get("runId"), "upstream_state": up.get("state"), "gold_case": gold_id,
+            "ocr_text": ocr_text, "gold_source": source, "ocr_equals_gold_source": (ocr_text == source) if ocr_text is not None and source is not None else None,
+            "translation": r.output.get("text") if isinstance(r.output, dict) and r.state == "answered" else None,
+            "references": list(case.get("expected", {}).get("translation", {}).get("references", [])),
+        })
+    return pd.DataFrame(rows, columns=CHAIN_COLUMNS)

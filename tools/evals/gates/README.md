@@ -17,4 +17,4 @@
 - `maxSchemaInvalidIncrease` — 모델 원문이 schema를 어긴 수가 늘어도 되는 상한
 - partial run · 채점기가 다른 run에는 적용하지 않는다. 실패는 종료 코드 4
 
-`example.json`은 모양 예시이지 팀의 정책이 아니다. 공식 정책은 이름을 붙인 파일로 여기 두고, 후보는 `tools/evals/lab`의 notebook(`03_gate_lab.ipynb`)에서 고른 뒤 사람이 파일로 적는다. notebook은 이 디렉터리에 쓰지 않는다.
+`example.json`은 모양 예시이지 팀의 정책이 아니다. 공식 정책은 이름을 붙인 파일로 여기 두고, 분류 confidence 임계값 후보는 `tools/evals/lab`의 legacy 분류 사용법(`lab/README.md`)으로 고른 뒤 사람이 파일로 적는다. notebook은 이 디렉터리에 쓰지 않는다.

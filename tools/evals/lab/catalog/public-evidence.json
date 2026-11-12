@@ -1,0 +1,245 @@
+{
+  "schema": "snapdone-public-evidence/v1",
+  "checkedOn": "2026-11-12",
+  "note": "공개 자료에서 실제로 확인한 사실만 적는다. 공개 점수는 그 자료의 설정 · 데이터에서 나온 값이고 Snapdone 내부 점수(Go 산출물)와 같은 축이 아니다. 후보는 실험을 시작할 이름표일 뿐 품질 보장이 아니다. 실행 모델 ID는 notebook 후보 설정으로 따로 받는다.",
+  "sources": [
+    {
+      "id": "wmt26-general-mt",
+      "title": "Findings of the WMT26 General Machine Translation Shared Task: Contrastive Dynamic Human Evaluation at Scale",
+      "url": "https://aclanthology.org/2026.wmt-main.48/",
+      "kind": "comparison-results",
+      "tasks": ["translation"],
+      "languageDirections": [
+        "23 pairs; English→Korean included (paper text: English→Korean, en-ko)"
+      ],
+      "inputType": "text documents (document-level test sets, 4-5 domains)",
+      "evaluationVersion": "WMT26 General MT, human evaluation with contrastive ESA (cESA) on the Pearmut platform",
+      "checkedOn": "2026-11-12",
+      "verified": [
+        "46 systems evaluated: 30 participant submissions and 16 LLM / industry systems added by the organizers",
+        "organizers collected Gemini 3.1 Pro, GPT 5.5, Google Translate, Command A+, DeepSeek V4 Pro, Tiny Aya Global via their service APIs with default parameters, including high reasoning",
+        "participant AdaptiveMT (LLM pipeline: GPT-4.1, GPT-5-mini, Solar Pro 3; unconstrained) reports best rank 9-15 on en-ko (Table 6)"
+      ],
+      "unverified": [
+        "per-system English→Korean human scores and ranks of the organizer-added LLMs: the paper's result tables (Table 10, 12) could not be read as text from the PDF"
+      ],
+      "access": "open access paper",
+      "snapdoneLimits": [
+        "document-level general-domain text, not photos of signs, menus, or receipts",
+        "API models were run with provider defaults at collection time; an API alias may change later",
+        "human scores of another test set are not comparable to Go reference match or critical-span recall"
+      ]
+    },
+    {
+      "id": "flores-plus",
+      "title": "FLORES+ (openlanguagedata/flores_plus)",
+      "url": "https://huggingface.co/datasets/openlanguagedata/flores_plus",
+      "kind": "dataset",
+      "tasks": ["translation"],
+      "languageDirections": [
+        "English source sentences translated into 200+ varieties; kor_Hang and eng_Latn present"
+      ],
+      "inputType": "text sentences",
+      "evaluationVersion": "dataset version 5.0; dev 997 and devtest 1,012 sentences per language",
+      "checkedOn": "2026-11-12",
+      "verified": [
+        "license CC BY-SA 4.0",
+        "gated: login and acceptance of conditions required",
+        "should not be used as training data; do not redistribute without protection from scraping"
+      ],
+      "unverified": [],
+      "access": "gated on Hugging Face; this lab does not download it",
+      "snapdoneLimits": [
+        "sentence-level general text, no images or OCR noise",
+        "evaluation-only data; keep it out of prompts, few-shot examples, and training"
+      ]
+    },
+    {
+      "id": "comet",
+      "title": "COMET (Unbabel)",
+      "url": "https://github.com/Unbabel/COMET",
+      "kind": "evaluation-tool",
+      "tasks": ["translation"],
+      "languageDirections": ["model-dependent multilingual"],
+      "inputType": "src, mt, ref text triples",
+      "evaluationVersion": "pip unbabel-comet; default reference-based model Unbabel/wmt22-comet-da",
+      "checkedOn": "2026-11-12",
+      "verified": [
+        "API: download_model, load_from_checkpoint, model.predict(data, batch_size, gpus) returning scores and system_score",
+        "scores since 2022 models are scaled roughly 0-1 (near 1 high quality); not described as probabilities",
+        "some models (e.g. CometKiwi) require accepting a license on Hugging Face and logging in"
+      ],
+      "unverified": [
+        "license terms of each checkpoint beyond the model card (LICENSE.models.md not read)"
+      ],
+      "access": "package and checkpoints are not installed by default in this lab",
+      "snapdoneLimits": [
+        "learned quality estimate, not a correctness label or an acceptance decision",
+        "single reference per segment in this lab (references[0])"
+      ]
+    },
+    {
+      "id": "sacrebleu",
+      "title": "SacreBLEU",
+      "url": "https://github.com/mjpost/sacrebleu",
+      "kind": "evaluation-tool",
+      "tasks": ["translation"],
+      "languageDirections": ["any; surface text matching"],
+      "inputType": "hypothesis and reference text",
+      "evaluationVersion": "sacrebleu.metrics.CHRF defaults char_order 6, word_order 0 (chrF++ when 2), beta 2; signature records the settings",
+      "checkedOn": "2026-11-12",
+      "verified": [
+        "Apache 2.0 license",
+        "corpus_score(hypotheses, reference sets) and sentence_score(hypothesis, references)",
+        "multiple reference sets; None allowed for missing references (nrefs:var)"
+      ],
+      "unverified": [],
+      "access": "package is not installed by default in this lab",
+      "snapdoneLimits": [
+        "chrF measures surface character overlap; a correct paraphrase can score low",
+        "corpus chrF and the mean of sentence chrF are different numbers"
+      ]
+    },
+    {
+      "id": "ocrbench-v2",
+      "title": "OCRBench v2",
+      "url": "https://github.com/Yuliang-Liu/MultimodalOCR/tree/main/OCRBench_v2",
+      "kind": "dataset",
+      "tasks": ["text-extraction"],
+      "languageDirections": ["English and Chinese"],
+      "inputType": "images with questions (31 scenarios including receipts)",
+      "evaluationVersion": "10,000 human-verified QA pairs; eval.py then get_score.py",
+      "checkedOn": "2026-11-12",
+      "verified": [
+        "research use only, not commercial",
+        "36 of 38 evaluated LMMs score below 50 of 100 (abstract)"
+      ],
+      "unverified": ["leaderboard model names and scores: shown only as images on the page"],
+      "access": "Google Drive download; this lab does not download it",
+      "snapdoneLimits": [
+        "no Korean",
+        "question answering format, not the product extract_text or record_expense contract"
+      ]
+    },
+    {
+      "id": "mdpbench",
+      "title": "MDPBench",
+      "url": "https://github.com/Yuliang-Liu/MultimodalOCR/tree/main/MDPBench",
+      "kind": "comparison-results",
+      "tasks": ["text-extraction"],
+      "languageDirections": ["multilingual document parsing, Korean included"],
+      "inputType": "digital and photographed document images; output Markdown",
+      "evaluationVersion": "3,400 images (public and private sets); edit distance, CDM, TEDS, overall",
+      "checkedOn": "2026-11-12",
+      "verified": [
+        "results table lists exact model names with a Korean (KO) column and a photographed-document column",
+        "model versions, revisions, or API dates are not stated for most models (Gemini-3-pro-preview is a preview label)"
+      ],
+      "unverified": [
+        "column definitions and the overall score formula are not explained on the page",
+        "license of the data"
+      ],
+      "access": "public set on Hugging Face / ModelScope; private set by contacting the authors",
+      "snapdoneLimits": [
+        "document-to-Markdown parsing, not receipt field extraction",
+        "scores are not CER on Snapdone images"
+      ]
+    },
+    {
+      "id": "sroie",
+      "title": "ICDAR 2019 Competition on Scanned Receipt OCR and Information Extraction (SROIE)",
+      "url": "https://arxiv.org/abs/2103.10213",
+      "kind": "dataset",
+      "tasks": ["text-extraction"],
+      "languageDirections": ["unverified (not stated in the abstract)"],
+      "inputType": "1,000 whole scanned receipt images",
+      "evaluationVersion": "ICDAR 2019 competition: text localisation, OCR, key information extraction",
+      "checkedOn": "2026-11-12",
+      "verified": ["three tasks including key information extraction from scanned receipts"],
+      "unverified": ["receipt language, field list, and metrics (not in the abstract)"],
+      "access": "paper open; dataset access not checked",
+      "snapdoneLimits": [
+        "scanned receipts, not phone photos of Korean receipts",
+        "field set may differ from the product record_expense contract"
+      ]
+    }
+  ],
+  "candidates": {
+    "extraction": [
+      {
+        "publicName": "Gemini-3-pro-preview",
+        "evidence": [
+          {
+            "source": "mdpbench",
+            "claim": "KO 85.5 · Photo 85.1 · Overall 86.4 in the MDPBench results table"
+          }
+        ],
+        "versionMatch": "unknown",
+        "use": "similar-candidate-basis-only",
+        "note": "preview label without a date; a production model ID must be chosen and recorded separately"
+      },
+      {
+        "publicName": "Kimi K3",
+        "evidence": [
+          {
+            "source": "mdpbench",
+            "claim": "KO 89.9 · Photo 81.2 · Overall 83.6 in the MDPBench results table"
+          }
+        ],
+        "versionMatch": "unknown",
+        "use": "similar-candidate-basis-only",
+        "note": "no revision or access mode stated"
+      },
+      {
+        "publicName": "MonkeyOCRv2-B-Parsing",
+        "evidence": [
+          {
+            "source": "mdpbench",
+            "claim": "KO 87.6 · Photo 81.7 · Overall 83.3 in the MDPBench results table"
+          }
+        ],
+        "versionMatch": "unknown",
+        "use": "similar-candidate-basis-only",
+        "note": "a dedicated document parsing model; would plug in through runner.engine_arm after an approved local install"
+      }
+    ],
+    "translation": [
+      {
+        "publicName": "Gemini 3.1 Pro",
+        "evidence": [
+          {
+            "source": "wmt26-general-mt",
+            "claim": "evaluated by the WMT26 organizers via API with default parameters"
+          }
+        ],
+        "versionMatch": "unknown",
+        "use": "similar-candidate-basis-only",
+        "note": "English→Korean score unverified (table not readable as text)"
+      },
+      {
+        "publicName": "GPT 5.5",
+        "evidence": [
+          {
+            "source": "wmt26-general-mt",
+            "claim": "evaluated by the WMT26 organizers via API with default parameters"
+          }
+        ],
+        "versionMatch": "unknown",
+        "use": "similar-candidate-basis-only",
+        "note": "English→Korean score unverified (table not readable as text)"
+      },
+      {
+        "publicName": "DeepSeek V4 Pro",
+        "evidence": [
+          {
+            "source": "wmt26-general-mt",
+            "claim": "evaluated by the WMT26 organizers via API with default parameters"
+          }
+        ],
+        "versionMatch": "unknown",
+        "use": "similar-candidate-basis-only",
+        "note": "English→Korean score unverified (table not readable as text)"
+      }
+    ]
+  }
+}

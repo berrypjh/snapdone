@@ -32,11 +32,6 @@ def datasets_dir(root: Path | None = None) -> Path:
     return (root or repository_root()) / "tools" / "evals" / "datasets"
 
 
-def research_fixtures_dir(root: Path | None = None) -> Path:
-    """Go가 아직 읽지 않는 과제(image-typing)의 연구 fixture. `pnpm eval list`가 보는 datasets/ 밖이다."""
-    return (root or repository_root()) / "tools" / "evals" / "lab" / "fixtures"
-
-
 def list_datasets(root: Path | None = None) -> list[str]:
     """manifest.json이 있는 dataset 디렉터리 이름, 정렬한 것."""
     return sorted(p.parent.name for p in datasets_dir(root).glob("*/manifest.json"))
@@ -75,13 +70,15 @@ def load_dataset(
     directory = directory or datasets_dir(root) / name
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     cases = _read_jsonl(directory / manifest["splits"][split]["file"])
-    frame = pd.DataFrame([_row(case, directory) for case in cases])
+    frame = pd.DataFrame([_row(case, directory) for case in cases], columns=None if cases else list(BASE_COLUMNS))
     return Dataset(name=name, split=split, directory=directory, manifest=manifest, cases=cases, frame=frame)
 
 
-def load_research_fixture(name: str, split: str = "dev", *, allow_held_out: bool = False, root: Path | None = None) -> Dataset:
-    """lab 연구 fixture(예: sample-image-typing)를 Go dataset과 같은 모양으로 읽는다. 정식 검증은 Go 과제가 생긴 뒤의 일이다."""
-    return load_dataset(name, split, allow_held_out=allow_held_out, directory=research_fixtures_dir(root) / name)
+# 모든 frame에 있는 열. 빈 split도 이 열을 가져 notebook이 열 이름으로 접근해도 깨지지 않는다.
+BASE_COLUMNS = (
+    "id", "revision", "task", "split", "difficulty", "tags", "review", "method", "ambiguity",
+    "privacy", "privacy_review", "source_group", "fixture_path", "fixture_exists", "language",
+)
 
 
 def _read_jsonl(path: Path) -> list[dict]:
@@ -134,3 +131,25 @@ def _row(case: dict, directory: Path) -> dict:
         row["reference_count"] = len(translation["references"])
         row["critical_span_count"] = len(translation.get("criticalSpans", []))
     return row
+
+
+# 과제마다 정답 분포를 볼 열.
+GOLD_COLUMNS = {"image-classification": "category", "image-typing": "image_type", "text-extraction": "language", "translation": "source_language"}
+
+
+def overview(dataset: Dataset) -> dict[str, pd.DataFrame]:
+    """notebook 첫 부분의 데이터 개요: 요약 · 정답 분포 · 검토 상태 · 태그 · 빈 값 · fixture 확인. 빈 split도 표가 비어 있을 뿐이다."""
+    frame = dataset.frame
+    gold = GOLD_COLUMNS.get(dataset.task)
+    tags = frame["tags"].explode().dropna()
+    summary = pd.DataFrame(
+        [{"dataset": dataset.name, "version": dataset.manifest["version"], "tier": dataset.manifest["tier"], "task": dataset.task, "split": dataset.split, "cases": len(frame)}]
+    )
+    return {
+        "summary": summary,
+        "gold": frame[gold].value_counts(dropna=False).rename_axis(gold).reset_index(name="cases") if gold in frame else pd.DataFrame(),
+        "review": frame.groupby(["review", "method", "ambiguity"], dropna=False).size().reset_index(name="cases"),
+        "tags": tags.value_counts().rename_axis("tag").reset_index(name="cases"),
+        "missing": frame.isna().sum().rename("missing").reset_index().rename(columns={"index": "column"}),
+        "fixtures": frame.loc[frame["fixture_exists"] != True, ["id", "fixture_path", "fixture_exists"]],  # noqa: E712
+    }

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "image-typing-replay",
+  "version": 1,
+  "task": "image-typing",
+  "adapter": "processing",
+  "provider": "openai",
+  "model": "replay-image-typing-model",
+  "endpoint": "http://localhost:11434/v1",
+  "expectedContractHash": "7fb687f73db22f4b20e5a645912de07cbc5bc0e1cbe3ee352f7a7f3c27fe6c30",
+  "config": {},
+  "placeholder": true
+}

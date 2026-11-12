@@ -1,4 +1,4 @@
-"""분류 실험: 고른 case · 지시문 하나 · 공급자와 모델 하나 · 원시 답 · Go로 넘길 내보내기.
+"""분류 실험(이전 notebook API, 호환용): 고른 case · 지시문 하나 · 공급자와 모델 하나 · 원시 답 · Go로 넘길 내보내기.
 
 여기 어느 것도 점수가 아니다. 실험은 모델이 답한 것을 간직하고, `export_predictions`가 replay 파일을 쓰며
 정식 채점은 `pnpm eval replay`에서 일어난다.
@@ -14,16 +14,8 @@ from typing import Any, Callable
 
 from .datasets import Dataset
 from .predictions import Record, classified, failed, write_jsonl
-from .tasks import failure_for
 from .providers import ANTHROPIC, OPENAI, OPENAI_DEFAULT_BASE_URL, PROVIDERS, RawResponse, call_anthropic, call_openai_compatible, result_schema
-
-# production label 어휘(apps/api/internal/processing/result.go)의 연구용 복사본. 기준은 Go의 계약이다:
-# 이 목록 밖의 답은 계약 실패로 내보내고, 이 복사본이 production과 어긋나면 Go가 replay를 거절하고 그렇다고 알린다.
-VOCABULARY: dict[str, tuple[str, ...]] = {
-    "category": ("place", "event", "receipt", "foreign_text", "shopping", "work", "other"),
-    "suggestedAction": ("save_place", "add_to_calendar", "record_expense", "translate", "none"),
-    "confidence": ("high", "medium", "low"),
-}
+from .tasks import VOCABULARY, decode_classification, failure_for
 
 # production의 user turn 문구와 같다. 지시문처럼 실험 변수다.
 DEFAULT_REQUEST = "Classify this image."
@@ -144,15 +136,8 @@ def _result(case_id: str, raw: RawResponse) -> Result:
         answer = json.loads(raw.text)
     except ValueError:
         return Result(case_id, raw, None, "model text is not JSON")
-    if not isinstance(answer, dict) or set(answer) != {"category", "facts", "suggestedAction", "confidence"}:
-        return Result(case_id, raw, None, "model JSON is outside the result contract")
-    for key, allowed in VOCABULARY.items():
-        if answer[key] not in allowed:
-            return Result(case_id, raw, answer, f"{key} {answer[key]!r} is outside the vocabulary")
-    facts = answer["facts"]
-    if not isinstance(facts, list) or any(not isinstance(f, dict) or not f.get("label") or not f.get("value") for f in facts):
-        return Result(case_id, raw, answer, "facts are outside the result contract")
-    return Result(case_id, raw, answer, None)
+    prediction, problem = decode_classification(answer)
+    return Result(case_id, raw, prediction, problem)
 
 
 def to_records(experiment: Experiment) -> list[Record]:

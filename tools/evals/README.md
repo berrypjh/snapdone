@@ -23,22 +23,21 @@ pnpm eval validate --dataset sample-classification    # 구조 검증 + benchmar
 # 2. notebook 시작
 pnpm eval:lab:setup                                   # uv sync → tools/evals/lab/.venv
 pnpm eval:lab                                         # JupyterLab (localhost 포트를 연다)
-#    notebooks/00_dataset_overview.ipynb                  dataset 한 눈에
-#    notebooks/classification/01_eda.ipynb                분류 dataset 살피기 · 사진 보기 · 걸러 보기
-#    notebooks/classification/02_prompt_model_lab.ipynb   지시문 · 공급자 · 모델 바꿔 실험 → 원시 예측 내보내기
-#    notebooks/classification/03_gate_lab.ipynb           Go가 채점한 run에서 임계값 후보 조사
+#    notebooks/01_classification.ipynb   제품 유형 판단(image-typing) — 후보 답 → Go replay → 정확도 · 혼동행렬 · 오분류
+#    notebooks/02_extraction.ipynb       A. OCR · B. 원문 + 영수증 필드 → Go text-extraction replay(text · fields)
+#    notebooks/03_translation.ipynb      1 gold-text 번역(기본) · 2 저장된 OCR 출력 번역(opt-in) · 3 같은 이미지 통합(opt-in) · 보조 연구 지표(선택)
 
-# 3. API key는 환경변수뿐 — ANTHROPIC_API_KEY · OPENAI_API_KEY (notebook의 RUN=True와 pnpm eval run이 읽는다).
+# 3. API key는 환경변수뿐 — ANTHROPIC_API_KEY · OPENAI_API_KEY (notebook의 MODE="provider"와 pnpm eval run이 읽는다).
 #    파일 · notebook · 산출물에 값을 적지 않는다
 
 # 4. notebook이 쓰는 원시 예측 — 채점 결과가 아니라 모델의 답
-#    임시:  tools/evals/lab/out/<experiment>.jsonl (+ <experiment>.json variant manifest)   git 무시
-#    보존:  tools/evals/predictions/<experiment>.jsonl                                       커밋
+#    임시:  tools/evals/lab/out/<runId>/<runId>-<step>-<candidate>.jsonl (+ .json variant manifest)   git 무시
+#    보존:  tools/evals/predictions/<experiment>.jsonl                                                커밋
 
-# 5. Go로 replay — 여기서만 채점되고 정본 산출물이 생긴다
-pnpm eval replay --dataset sample-classification --variant tools/evals/lab/out/<experiment>.json \
-  --predictions tools/evals/lab/out/<experiment>.jsonl --run-id <experiment>
-#    → tools/evals/results/<experiment>/{metadata.json, cases.jsonl, summary.json, summary.md}
+# 5. Go로 replay — 여기서만 채점되고 정본 산출물이 생긴다. notebook이 "Go replay" 셀에 그대로 실행할 명령을 출력한다
+pnpm eval replay --dataset <dataset> --split dev --variant tools/evals/lab/out/<runId>/<id>.json \
+  --predictions tools/evals/lab/out/<runId>/<id>.jsonl --run-id <id>
+#    → tools/evals/results/<id>/{metadata.json, cases.jsonl, summary.json, summary.md}
 
 # 6. candidate vs baseline — gate는 Go가 판정한다(종료 코드 4 = 실패)
 pnpm eval compare --baseline <run>:<baseline variant> --candidate <run>:<candidate variant> \
@@ -61,6 +60,19 @@ tools/evals/lab/.venv/bin/python -m ipykernel install --user --name snapdone-eva
 ```
 
 </details>
+
+## notebook으로 후보 고르기 — 순서
+
+1. `pnpm eval:lab:setup` — `tools/evals/lab/.venv`(uv)
+2. `pnpm eval:lab` — JupyterLab이 `notebooks/`에서 열린다(로컬 포트, 사용자 터미널에서)
+3. `01_classification` · `02_extraction` · `03_translation`을 기본 설정(`MODE = "fixture"`)으로 Run All — 공급자 호출 0회, 결과는 `lab/out/<runId>/`. `RUN_GO_REPLAY = True`면 Go replay · compare까지 돈다
+4. 설정 셀에서 고른다: 과제별 `CANDIDATES`(모델 ID · 지시문 · 엔진), `SPLIT` · case, `MAX_CALLS`(계획 전체 호출 상한), `ALLOW_EXTERNAL`, `PRICES`(공식 단가 · 기준일 · 통화, 없으면 비용 미측정). key는 환경변수 `ANTHROPIC_API_KEY` · `OPENAI_API_KEY`. 실제 데이터는 [로컬 dataset 등록](#로컬-dataset-등록)으로 넣는다
+5. `MODE = "dry-run"`으로 호출 계획 · 요청 수를 확인한 뒤 `MODE = "provider"`로 소규모 실행(dev, 몇 case)
+6. 저장된 run은 `ACTION = "read"`, `READ_RUN_ID = "<runId>"`로 다시 연다(모델을 부르지 않음). "Go replay" 셀의 명령을 실행하거나 `RUN_GO_REPLAY = True`
+7. "후보 비교" 셀 — Go 품질 · coverage · 실패 유형 · 관측 지연 · token · 비용(추정이면 근거)과 Go `compare`. 공개 자료 근거는 따로 보인다(`lab/catalog/public-evidence.json`)
+8. 후보 설정을 고정한 뒤 `SPLIT = "validation"`(사람 검토 case)으로 확인하고, 마지막에 한 번 held-out을 `pnpm eval … --split held-out --allow-held-out`으로 본다. 결과를 보고 dataset · 설정을 고치지 않는다
+
+fixture · smoke 결과는 파이프라인 확인이지 모델 품질이 아니다. 실제 provider · 사람 검토 정답 · held-out 없이 후보 결론은 "미정 — 추가 검증 필요"다.
 
 ## split 규율
 
@@ -87,33 +99,34 @@ notebook에서 탐색(dev)  →  후보(지시문 · 모델 · 임계값)  →  
 
 ## 명령
 
-| 명령                                                 | 하는 일                                                                         | 모델 호출                        |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------- |
-| `pnpm eval list`                                     | dataset · variant · 실험 설정 · predictions와 준비 상태                         | 없음                             |
-| `pnpm eval validate`                                 | dataset 구조 검증 · benchmark-ready(`--require-ready`면 아니면 종료 3)          | 없음                             |
-| `pnpm eval plan`                                     | 고른 case · 호출 수 · preflight(빠진 key · placeholder)                         | 없음                             |
-| `pnpm eval run`                                      | live 실행. `--allow-api --max-api-calls N` 둘 다 있어야 함(기준선만이면 불필요) | **있음**                         |
-| `pnpm eval replay`                                   | `--predictions` 기록을 다시 채점                                                | 없음                             |
-| `pnpm eval report`                                   | `summary.*`를 정본에서 같은 byte로 다시 씀                                      | 없음                             |
-| `pnpm eval retry`                                    | 실패 · 미실행만 다시 부르고 끝난 결과는 옮김 → `<run>-retry`                    | **있음**                         |
-| `pnpm eval compare`                                  | 두 run의 variant를 짝 비교 · `--gate`면 판정                                    | 없음                             |
-| `pnpm eval retrieve`                                 | 비슷한 사례 검색만 잼(`--k 1..5`)                                               | 없음                             |
-| `pnpm eval:check`                                    | Go 테스트 + sample 3개 validate                                                 | 없음                             |
-| `pnpm eval:lab:setup` · `eval:lab` · `eval:lab:test` | notebook 설치 · 실행 · 테스트(notebook 정책 포함)                               | 없음(notebook `RUN=True`만 호출) |
+| 명령                                                 | 하는 일                                                                         | 모델 호출                               |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------- |
+| `pnpm eval list`                                     | dataset · variant · 실험 설정 · predictions와 준비 상태                         | 없음                                    |
+| `pnpm eval validate`                                 | dataset 구조 검증 · benchmark-ready(`--require-ready`면 아니면 종료 3)          | 없음                                    |
+| `pnpm eval plan`                                     | 고른 case · 호출 수 · preflight(빠진 key · placeholder)                         | 없음                                    |
+| `pnpm eval run`                                      | live 실행. `--allow-api --max-api-calls N` 둘 다 있어야 함(기준선만이면 불필요) | **있음**                                |
+| `pnpm eval replay`                                   | `--predictions` 기록을 다시 채점                                                | 없음                                    |
+| `pnpm eval report`                                   | `summary.*`를 정본에서 같은 byte로 다시 씀                                      | 없음                                    |
+| `pnpm eval retry`                                    | 실패 · 미실행만 다시 부르고 끝난 결과는 옮김 → `<run>-retry`                    | **있음**                                |
+| `pnpm eval compare`                                  | 두 run의 variant를 짝 비교 · `--gate`면 판정                                    | 없음                                    |
+| `pnpm eval retrieve`                                 | 비슷한 사례 검색만 잼(`--k 1..5`)                                               | 없음                                    |
+| `pnpm eval:check`                                    | Go 테스트 + sample 5개 validate                                                 | 없음                                    |
+| `pnpm eval:lab:setup` · `eval:lab` · `eval:lab:test` | notebook 설치 · 실행 · 테스트(notebook 정책 포함)                               | 없음(notebook `MODE="provider"`만 호출) |
 
 공통 flag: `--root`(nx.json이 있는 곳, 자동) · `--out`(기본 `tools/evals/results`). plan · run · replay 공통: `--split` · `--case`(반복) · `--limit` · `--trials` · `--variant`(반복) · `--allow-drafts` · `--allow-held-out` · `--policy` · `--run-id`. 종료 코드: 0 정상 · 2 usage · 3 불완전(partial · 검증 실패 · 비교 불가) · 4 gate 실패. 정확한 코드가 필요하면 `go -C apps/api build -o <path> ./cmd/eval`로 빌드한 바이너리를 쓴다.
 
 ## 과제별로 무엇이 되나
 
-| task                   | live 실행                                                 | replay | 형식 예시                | 기본 채점 규칙(다른 규칙)                                                         | 대표 지표                       |
-| ---------------------- | --------------------------------------------------------- | ------ | ------------------------ | --------------------------------------------------------------------------------- | ------------------------------- |
-| `image-classification` | **됨** — production 분류기(Claude · OpenAI 호환 · Ollama) | 됨     | `sample-classification`  | `classification-pass-v1`                                                          | category 정확도                 |
-| `text-extraction`      | **없음** — 평가 adapter가 `Act`를 부르지 않는다           | 됨     | `sample-text-extraction` | `text-pass-v1`                                                                    | corpus CER                      |
-| `translation`          | **없음** — 평가 adapter가 `Act`를 부르지 않는다           | 됨     | `sample-translation`     | `translation-reference-v1`(case를 채점하지 않음) · `translation-exact-v1`(strict) | 보존 구간(critical span) 재현율 |
+| task                   | live 실행                                                 | replay | 형식 예시                | 기본 채점 규칙(다른 규칙)                                                         | 대표 지표                          |
+| ---------------------- | --------------------------------------------------------- | ------ | ------------------------ | --------------------------------------------------------------------------------- | ---------------------------------- |
+| `image-classification` | **됨** — production 분류기(Claude · OpenAI 호환 · Ollama) | 됨     | `sample-classification`  | `classification-pass-v1`                                                          | category 정확도                    |
+| `text-extraction`      | **없음** — 평가 adapter가 `Act`를 부르지 않는다           | 됨     | `sample-text-extraction` | `text-pass-v1`                                                                    | corpus CER                         |
+| `translation`          | **없음** — 평가 adapter가 `Act`를 부르지 않는다           | 됨     | `sample-translation`     | `translation-reference-v1`(case를 채점하지 않음) · `translation-exact-v1`(strict) | 보존 구간(critical span) 재현율    |
+| `image-typing`         | **없음** — 평가 adapter가 `TypeImage`를 부르지 않는다     | 됨     | `sample-image-typing`    | `image-typing-exact-v1`                                                           | 유형 정확도 · 유형별 표 · 혼동행렬 |
 
-제품에는 OCR · 번역이 있다. `Act`가 `extract_text` · `extract_and_translate`를 실행한다(`apps/api/internal/processing/action.go`). 평가 live adapter(`processingadapter/adapter.go`)는 `Classify`만 부르고 다른 과제는 `unsupported-task`로 기록한다(`variant.go`의 `adapterTasks`). 그래서 두 과제는 Python lab이 쓴 기록을 replay로만 채점한다. 제품 유형 판단(`TypeImage`, lab 이름 `image-typing`)은 Go 과제가 아직 없다 — [lab/text-experiments.md](lab/text-experiments.md).
+제품에는 OCR · 번역이 있다. `Act`가 `extract_text` · `extract_and_translate`를 실행한다(`apps/api/internal/processing/action.go`). 평가 live adapter(`processingadapter/adapter.go`)는 `Classify`만 부르고 다른 과제는 `unsupported-task`로 기록한다(`variant.go`의 `adapterTasks`). 그래서 이 과제들과 제품 유형 판단(`TypeImage`, task `image-typing`)은 Python lab이 쓴 기록을 replay로만 채점한다. replay 채점은 `officialEligible: false`다. 유형 판단의 계약 · 분모는 [agent-evaluation.md](../../docs/architecture/agent-evaluation.md#image-typing--계약과-metric-internalevaluationimagetypinggo).
 
-경계 fixture(`software-fixture`, benchmark 아님): `sample-ocr-boundaries` · `sample-translation-boundaries` · `sample-classification-boundaries`(nearest 기준선 확인용). `sample-*`만 커밋되고 나머지 dataset은 git 제외다.
+경계 fixture(`software-fixture`, benchmark 아님): `sample-ocr-boundaries` · `sample-receipt-extraction`(영수증 원문 + 필드: 합계 vs 공급가액 · 결제일 vs 출력일 · 소수점 · 인쇄되지 않은 값 · 읽을 수 없는 이미지) · `sample-translation-boundaries` · `sample-classification-boundaries`(nearest 기준선 확인용). 모두 합성 렌더이고 실촬영이 아니다. `sample-*`만 커밋되고 나머지 dataset은 git 제외다.
 
 - 분류 — category · 추천 행동(acceptable · forbidden) · 위험(critical) · confidence 분포, 추출값(facts) 재현율 · 행동 완료 가능률 · 자동 실행 점검. 추출값은 pass에 넣지 않는다
 - 텍스트 추출 — 공백 정규화 뒤 rune CER · 단어 WER(`tokenizer: whitespace`인 case만) · field 정확도. Unicode 정규화는 하지 않는다
@@ -149,7 +162,21 @@ results/comparisons/<comparisonId>/   비교 산출물
 - 여러 case가 필요한 Go 테스트는 `apps/api/internal/evaluation/testdata/datasets/`의 fixture(합성 `pilot-v1` 포함)를 쓴다
 - **커밋은 `sample-*`만** — 다른 dataset은 git이 무시함
 
-### dataset 채우기
+### 로컬 dataset 등록
+
+가진 이미지 · 원문 · 정답을 목록 JSON 하나로 적고 등록한다. 기존 계약 그대로이고 검증은 Go `validate`가 한다.
+
+```bash
+uv --directory tools/evals/lab run python -m snapdone_eval_lab.register <listing.json>
+```
+
+- 목록 예시: `lab/templates/dataset-listing.example.json`. case마다 `id` · `split` · `image`(목록 기준 경로) · `sourceGroupId` · `tags`(`capture:` 필수, `language:` · `quality:` · `layout:`) · `revision` · `privacy` · `privacyReview` · `annotation` · `expected`
+- 이름이 `sample-`로 시작하면 거절한다(`sample-*`만 커밋된다). 그 밖의 `datasets/<name>`은 git 제외 — 민감 · 실측 데이터는 여기나 저장소 밖에 둔다
+- sha256 계산 · 사진 복사 · manifest를 쓰고, 임시 디렉터리에서 Go 검증(같은 원본 그룹 · 같은 사진의 split 누출 포함)을 통과해야 옮긴다. 이미 있으면 덮어쓰지 않는다
+- 검토 상태 · 방법 · revision은 적은 그대로다. 합성을 `golden-benchmark`로 올리지 않고, AI가 쓴 정답(`referenceAuthor: "ai"`)은 `draft` · `agent-visual`만 허용한다
+- 끝나면 빈틈을 출력한다: 실사진 없음 · validation · held-out의 사람 검토 없음 · held-out 비어 있음 · tier
+
+### dataset 채우기(손으로)
 
 1. `cp -R datasets/sample-classification datasets/<name>` 뒤 `manifest.json`의 `name` · `guideline` · `tier`를 바꾼다
 2. 사진을 `fixtures/`에 둔다(JPEG · PNG · GIF · WebP, 7,500,000 byte 이하, 확장자와 내용이 같아야 함). sha256은 `shasum -a 256 fixtures/<file>`
@@ -227,7 +254,7 @@ pnpm eval compare --baseline <runId>:<variantId>[:<trial>] --candidate <runId>:<
 - `results/comparisons/<comparisonId>/comparison.{json,md}`에 쓴다. run 산출물은 건드리지 않는다
 - **비교 가능** — dataset(이름 · version) · split · selection hash · 고른 case · task · mode · 채점 규칙 · label 목록 · 채점기가 같고 둘 다 완료된 run. 지시 · commit · 모델은 실험 변수다
 - 결론은 **서술**이고 통계적 유의성을 주장하지 않는다(짝 30개 미만이면 경고)
-- **gate** — `gates/<name>.json`의 `{"version", "maxNewCriticalErrors", "maxPassRateDropPp", "maxSchemaInvalidIncrease"}` 중 적은 규칙만 판정. 실패하면 종료 코드 4. partial · 채점기 차이면 적용하지 않는다. 후보 임계값은 `03_gate_lab.ipynb`가 Go가 채점한 `cases.jsonl`을 읽어 고르고, 파일은 사람이 쓴다
+- **gate** — `gates/<name>.json`의 `{"version", "maxNewCriticalErrors", "maxPassRateDropPp", "maxSchemaInvalidIncrease"}` 중 적은 규칙만 판정. 실패하면 종료 코드 4. partial · 채점기 차이면 적용하지 않는다. 분류 confidence 임계값 후보는 lab의 legacy 분류 사용법(`lab/README.md`)으로 Go가 채점한 `cases.jsonl`을 읽어 고르고, 파일은 사람이 쓴다
 - `--allow-partial` · `--allow-evaluator-drift`는 서술 비교만 넓힌다(gate 없음)
 
 ## DevHub
@@ -257,7 +284,7 @@ zero-touch가 아니라 정해진 목록을 고친다. 빠뜨리면 컴파일 ·
 ## 검증
 
 ```bash
-pnpm eval:check                 # Go — cmd/eval · evalcli · evaluation/... 테스트 + sample 3개 validate. 모델 호출 없음
+pnpm eval:check                 # Go — cmd/eval · evalcli · evaluation/... 테스트 + sample 5개 validate. 모델 호출 없음
 pnpm eval:lab:test              # Python — loader · 예측 writer · 실험(가짜 공급자 · smoke 재생) · gate 연구 · notebook 정책. Go CLI를 빌드해 분류 · OCR · 번역 replay까지
 pnpm nx run devhub:test         # DevHub — 산출물 decoder · repository · /evals 화면(Go golden을 그대로 읽음)
 ```

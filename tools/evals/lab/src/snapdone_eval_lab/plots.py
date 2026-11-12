@@ -37,15 +37,17 @@ def show_image(dataset: Dataset, case_id: str, size: float = 5.0):
     return ax
 
 
-def show_images(dataset: Dataset, case_ids: list[str], columns: int = 3, size: float = 3.0):
-    """fixture 이미지 grid."""
+def show_images(dataset: Dataset, case_ids: list[str], columns: int = 3, size: float = 3.0, titles: dict[str, str] | None = None):
+    """fixture 이미지 grid. 제목은 `titles`(case id → 글자)가 있으면 그것, 없으면 id와 정답 category. 고른 case가 없으면 그리지 않는다."""
+    if not case_ids:
+        return None
     rows = (len(case_ids) + columns - 1) // columns
     fig, axes = plt.subplots(rows, columns, figsize=(columns * size, rows * size))
     labels = dataset.frame.set_index("id")
     for ax, case_id in zip(fig.axes, case_ids):
         row = labels.loc[case_id]
         ax.imshow(mpimg.imread(dataset.directory / row["fixture_path"]))
-        ax.set_title(f"{case_id} · {row.get('category', '')}", fontsize=9)
+        ax.set_title((titles or {}).get(case_id, f"{case_id} · {row.get('category', '')}"), fontsize=9)
     for ax in fig.axes:
         ax.set_axis_off()
     return fig

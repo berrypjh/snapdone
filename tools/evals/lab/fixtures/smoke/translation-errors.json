@@ -1,0 +1,14 @@
+{
+  "note": "smoke: 사람이 직접 쓴 고정 답. 모델 출력이 아니고 품질 근거가 아니다. 의역 · 숫자 · 날짜 · 부정 오류가 Go 진단에서 서로 다르게 보이는지 확인하는 데만 쓴다.",
+  "answers": {
+    "tr-amount": "{\"translationNeeded\": true, \"translation\": \"총 금액은 12.50달러이며 세금이 포함되어 있습니다.\"}",
+    "tr-date": "{\"translationNeeded\": true, \"translation\": \"2026년 2월 3일 월요일 휴무.\"}",
+    "tr-date-format": "{\"translationNeeded\": true, \"translation\": \"2026년 3월 2일(월) 휴무\"}",
+    "tr-name": "{\"translationNeeded\": true, \"translation\": \"사쿠라 서점은 오후 8시까지 영업합니다.\"}",
+    "tr-negation": "{\"translationNeeded\": true, \"translation\": \"7일 이후에는 환불이 가능합니다. 태그를 떼어 주세요.\"}",
+    "tr-korean-source": "{\"translationNeeded\": false, \"translation\": null}",
+    "tr-hours-en": "{\"translationNeeded\": true, \"translation\": \"영업시간\\n월~금 10:00~21:00\\n토 11:00~18:00\\n일요일 휴무\"}",
+    "tr-menu-ja": "{\"translationNeeded\": true, \"translation\": \"오늘의 추천\\n미소 라멘 950엔\\n교자 540엔\"}",
+    "tr-mixed-wifi": "{\"translationNeeded\": true, \"translation\": \"Wi-Fi 비밀번호: snapdone2026\\n도움이 필요하면 카운터에 문의하세요.\"}"
+  }
+}
