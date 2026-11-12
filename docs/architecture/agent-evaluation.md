@@ -14,9 +14,11 @@ provider · model · prompt가 바뀌어도 **같은 dataset과 같은 evaluator
 | `DescribeContract` · wire 계약 · dataset loader · adapter · 분류 evaluator · runner · 산출물 · 비교 · CLI | **구현 · offline 검증됨**                                                                              |
 | pilot-v1 dataset(`apps/api/internal/evaluation/testdata/datasets/pilot-v1`)                               | dev 21건(합성, category당 3건, agent-visual 검토). validation · held-out 0건. **benchmark-ready 아님** |
 | text-extraction · translation                                                                             | 계약 · offline evaluator · replay만. **production adapter unsupported**(호출 0회)                      |
+| image-typing(제품 유형 판단)                                                                              | 계약 · offline evaluator · replay · 비교. **live adapter 없음 — replay만**(호출 0회)                   |
 | 실제 provider 호출 · 모델 성능 측정                                                                       | **하지 않음**                                                                                          |
 | 실험 설정 — 기준선 · 실험 지시 · 비슷한 사례 예시 · 계단식 · 추출값 · 자동 실행 점검                      | **구현 · offline 검증됨**([실험 설정](#실험-설정))                                                     |
 | Python lab — 탐색 · 지시문 · 모델 실험 · 임계값 후보. 원시 예측(`ReplayRecord`)만 Go로 넘김               | **구현 · offline 검증됨**. 채점 · gate · 산출물은 Go. gate 파일 · production 설정을 쓰지 않음          |
+| Python lab notebook 셋(분류 · 추출 · 번역) → replay → Go compare, 후보 보고 · 로컬 dataset 등록           | **fixture로 검증됨**. 실제 provider · 실사진 · 사람 검토 정답 · held-out 없음 — 후보 결론 미정         |
 | 실제 행동 실행(Act) 측정 · fine-tuning · CI paid eval · Unicode NFC · judge                               | **후속**(Phase 2). 코드 없음                                                                           |
 
 - **모델 이름은 저장소 파일에 두지 않음** — 실행 때 `--variant anthropic:<model>` · `openai:<model>`로 고름. 실험은 모델 없는 설정(`tools/evals/experiments/`)에 `<설정>@<공급자>:<model>`로 얹음
@@ -31,7 +33,7 @@ provider · model · prompt가 바뀌어도 **같은 dataset과 같은 evaluator
 | ---------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Capture    | Partially implemented | 사진 한 장(온보딩 첫 사진 · 홈 사진 추가). `MAX_IMAGE_BYTES`(7,500,000) · JPEG · PNG · GIF · WebP                                           | 공유 시트 · 앱 안 카메라 · 붙여넣기 · 여러 장                                          |
 | Understand | Already implemented   | `POST /v1/processing-jobs` → `Processor.run` → `Classifier.Classify` → `processing_jobs.result`. `PROCESSING_PROVIDER` · `PROCESSING_MODEL` | 결과는 category · facts · suggestedAction · confidence 네 필드뿐                       |
-| Route      | Implemented (product) | `Typer.TypeImage`가 제품 유형 판단, `decide`가 저장된 처리 방식 선택                                                                        | 유형 판단의 평가 task 없음 — harness는 `Classify`만 잼                                 |
+| Route      | Implemented (product) | `Typer.TypeImage`가 제품 유형 판단, `decide`가 저장된 처리 방식 선택. 평가 task `image-typing`(replay)                                      | 유형 판단 live adapter 없음 — harness live는 `Classify`만 부름                         |
 | Act        | Partially implemented | `Actor.Act`가 고른 처리 방식(text 4 · receipt 3) 실행 → `processing_jobs.outcome`                                                           | 앱 밖 행동(캘린더 등록 · 지출 앱 저장) 없음. Google OAuth scope는 `openid` 하나        |
 | Learn      | Not implemented       | 없음                                                                                                                                        | 자동화 · 반복 패턴 저장 없음                                                           |
 | OCR · 번역 | Implemented (product) | production `Act`의 `extract_text` · `extract_and_translate` · 요약                                                                          | harness의 text-extraction · translation adapter는 unsupported([이후 과제](#이후-과제)) |
@@ -90,16 +92,18 @@ func DescribeContract() Contract
 
 - **의존 방향** — `cmd/eval`(bootstrap) → `evalcli`(CLI, Gin · pgx 미사용) → `processingadapter` → `evaluation`(공급자를 모름)
 - **`tools/evals`** — dataset · variant manifest(모델 이름 불필요한 것만) · 실험 설정 · 산출물(`results/`, git ignore). 코드 없음
+- **설계 확장 — Python 보조 연구 지표** — 정본 채점은 Go만 한다. 예외는 하나: lab이 SacreBLEU chrF · COMET 같은 **기존 공개 도구를 선택적으로 실행해 보조 지표 파일을 만들고 보여 주는 것**. 연구 run과 같은 `OUT` 아래 `<candidateRunId>.aux-<metric>.json`(schema `snapdone-lab-aux-metrics/v1`)으로만 쓰고, `ReplayRecord` · `results/` · summary · comparison · gate에 넣지 않으며, Go가 `unsupported`로 둔 BLEU · chrF · semantic similarity를 측정값으로 바꾸지 않는다. 파일에는 run · case · 후보, 입력 · 출력 · reference hash, reference 선택 규칙, metric 이름 · package version · signature 또는 checkpoint, 실행 상태(measured · disabled · not-installed · not-measured · failed · no-cases)와 coverage를 남긴다. 기본 적용은 gold-text 번역이고, 후보 비교는 공통으로 채점된 case만 짝지어 본다. COMET 점수는 정답 확률이나 제품 채택 판정이 아니다. 패키지 · checkpoint는 기본 의존성이 아니고 설치는 승인 절차를 따른다(`tools/evals/lab/src/snapdone_eval_lab/auxmetrics.py`)
 
 ## 과제
 
-`Task`는 셋. live 실행은 image-classification만, 나머지는 replay로만 채점.
+`Task`는 넷. live 실행은 image-classification만, 나머지는 replay로만 채점.
 
 | task                   | 입력                                         | expected                                                    | 예측                                               | 기본 policy(다른 규칙)                                        | live               |
 | ---------------------- | -------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------- | ------------------ |
 | `image-classification` | 사진(path · mediaType · sha256, byte는 파일) | `{ category, intent, acceptableActions, forbiddenActions }` | `ClassificationPrediction`(production 결과를 옮김) | `classification-pass-v1`                                      | processing adapter |
 | `text-extraction`      | 사진 · 선택 language                         | `{ text, readingOrder, tokenizer?, fields? }`               | `{ text, fields? }`                                | `text-pass-v1`                                                | 없음 — replay만    |
 | `translation`          | gold 원문 · sourceLanguage · targetLanguage  | `{ references, criticalSpans? }`                            | `{ text, targetLanguage? }`                        | `translation-reference-v1`(unscored) · `translation-exact-v1` | 없음 — replay만    |
+| `image-typing`         | 사진(path · mediaType · sha256)              | `{ imageType }`                                             | `{ imageType }`(confidence 없음)                   | `image-typing-exact-v1`                                       | 없음 — replay만    |
 
 - **routing은 evaluator** — 분류 한 호출에서 `category` · `routing` 두 check. 별도 API 호출 task 아님
 - **facts** — 기록만, 채점하지 않음(표기가 자유). confidence는 분포만 집계
@@ -289,7 +293,8 @@ standalone 계약과 replay 전용 evaluator. live adapter는 `unsupported`(호�
 - **`fieldStats`** — field id별 `support` · `evaluated` · `correct` · `wrong` · `missing` · `accuracy`. field 계약 case가 없으면 생략
 - **pass `text-pass-v1`** — normalized EM ∧ (field 계약이 있으면) 전부 맞음. 허용 오차 없음
 - **상한** — 텍스트 10,000 rune. 정답 초과는 dataset 오류, 예측 초과는 CER `unavailable`
-- **replay 예시** — `tools/evals/datasets/sample-text-extraction` · `predictions/sample-text-extraction.jsonl`. software check이고 benchmark 아님
+- **field accuracy의 뜻** — 정답에 있는 field의 일치율(분모 = 정답 field 수). 정답에 없는 key를 낸 것(초과 · 값 생성)은 세지 않으므로 precision · F1이 아님. 초과는 lab notebook의 사례별 진단. 별도 지표로 세려면 정답의 완전성 · unknown과 absent의 구분 · FP/FN 기준 · policy 버전을 먼저 정해 Go에 둔다
+- **replay 예시** — `tools/evals/datasets/sample-text-extraction` · `predictions/sample-text-extraction.jsonl`, 영수증 원문 + 필드는 `sample-receipt-extraction` · `predictions/sample-receipt-extraction.jsonl`(field id `merchant` · `date` · `total` · `currency` · `payment-method`, 제품 `record_expense` 형식). 합성 software check이고 benchmark 아님
 
 #### translation — 계약과 reference 비교 (`internal/evaluation/translation.go`)
 
@@ -302,6 +307,29 @@ gold 원문 → 번역문 task의 계약과 deterministic reference 비교. 의�
 - **critical span 경계** — 값 양옆 rune이 같은 부류면 불일치(`12` vs `120` · `12.5`, `Seoul` vs `Seoulite`). 한글 · 한자 · 가나는 조사가 붙어도 일치(`서울에서`). 형태소 분석 아님
 - **pass policy** — 기본 `translation-reference-v1`은 `unscored`(의역이 EM에 실패할 수 있음). `--policy translation-exact-v1`이면 normalized EM ∧ span 전부 보존
 - **unsupported** — semantic similarity · BLEU · chrF는 `unsupported`, judge는 `not-measured`. 자체 간이 점수를 표준 이름으로 표시하지 않음. 총점 없음
+
+#### image-typing — 계약과 metric (`internal/evaluation/imagetyping.go`)
+
+제품 `Typer.TypeImage`(`processing/typing.go`)의 평가 task. 분류(`image-classification`)와 다른 지시 · 다른 답이고, 분류 category를 유형으로 옮기거나 분류 점수를 유형 점수로 바꾸지 않음.
+
+- **계약** — `processing.DescribeTypingContract()`가 지시 · 요청 · schema · 유형 목록 · hash를 읽기 전용으로 냄. 평가는 `ClassificationContract.ImageTypes` · `TypingHash`로 받고 목록을 베껴 적지 않음. 분류 `Hash`와 분류 label hash는 그대로
+- **식별** — variant `expectedContractHash`는 유형 판단 hash와 대조(`tools/evals/variants/image-typing-replay.json`). run `labelContractHash`는 image-typing이면 유형 목록의 hash, 나머지 task는 이전과 같은 값
+- **정답 · 예측** — `expected.imageTyping.imageType` · `prediction.imageTyping.imageType`. task별 branch 하나만 허용하고 분류 예측 · 텍스트와 섞이면 거절. 값은 production 유형 목록 안
+- **replay 기록** — `{"variantId", "caseId", "trial", "status", "imageType"}`. 어휘 밖 답은 completed로 받지 않음 — `failure.class: contract`인 failed 기록으로 적음(정상 `unsupported`로 바꾸지 않음). 제품 유형 `unsupported`와 adapter의 `unsupported-task`(execution `skipped`)는 다름
+- **pass `image-typing-exact-v1`** — 예측 유형 == 정답 유형, check `image-type` 하나. confidence · 임계값 축 없음
+
+| metric                | 공식                                               | 분모                 | 분모 0                                                        |
+| --------------------- | -------------------------------------------------- | -------------------- | ------------------------------------------------------------- |
+| accuracy              | 맞힌 수 / selected                                 | 고른 case 전부       | `not-applicable`                                              |
+| answered accuracy     | 맞힌 수 / validPredictions                         | 계약 안의 답         | `not-applicable`                                              |
+| 유형별 accuracy       | 그 유형 맞힌 수 / support (= recall)               | 그 유형 정답 수      | `not-applicable`                                              |
+| 유형별 precision · F1 | 맞힌 수 / 그 유형으로 답한 수, F1은 분류와 같은 식 | 그 유형으로 답한 수  | precision `not-applicable`, F1 support 0이면 `not-applicable` |
+| macro F1              | support 있는 유형의 F1 평균                        | support 있는 유형 수 | `not-applicable`, `missingLabels`                             |
+
+- **실행 수를 숨기지 않음** — `selected = attempted + unsupported + notRun`, `attempted = validPredictions + contractErrors + callFailures`. 실패 · timeout · 계약 오류 · 미실행 · 줄 없는 invocation은 accuracy 분모에 남고 혼동행렬의 `__invalid__` 열로 감
+- **경계** — 혼동행렬(정답 × 답)과 유형별 표가 summary · `summary.md` · 비교(`labels`의 유형별 P · R · F1, quality 축의 `type-accuracy:<유형>`)에 있어 전체 accuracy가 receipt ↔ ambiguous 실패를 가리지 않음
+- **dataset** — `tools/evals/datasets/sample-image-typing`(합성 `software-fixture`, dev 4 · validation 1). validation case는 `agent-visual`이라 채점 자격이 없고 Go가 이유를 말하며 거절. readiness는 유형마다 목표 수를 봄
+- **replay 예시** — `predictions/sample-image-typing.jsonl`(lab writer가 smoke 답으로 씀, 계약 오류 1건 포함). software check이고 benchmark 아님. golden은 `testdata/artifacts/typing-golden` · `testdata/comparisons/typing-pair`
 
 #### Phase 2 — judge 계약(문서만)
 
@@ -454,7 +482,7 @@ run · comparison 산출물은 DevHub와 Go가 함께 기대는 경계. run 파�
 | `comparison.json` | 저장된 비교 read model. 두 run의 정본에서 재생성 가능 |
 | `comparison.md`   | 사람이 읽는 비교 표                                   |
 
-- **v1 안에서 허용** — 선택 field 추가(`omitempty` · 없으면 null). `frozenKeys`와 이 문서에 함께 기록. 추가된 것: text 요약 `fieldStats`, 이어서 실행의 `retriedFrom` · `carriedFrom` · `carried`
+- **v1 안에서 허용** — 선택 field 추가(`omitempty` · 없으면 null). `frozenKeys`와 이 문서에 함께 기록. 추가된 것: text 요약 `fieldStats`, 이어서 실행의 `retriedFrom` · `carriedFrom` · `carried`, task `image-typing`의 선택 branch(`expected.imageTyping` · `prediction.imageTyping` · `quality[].imageTyping`). 기존 task의 field · 분모 · hash는 그대로라 v1 유지. image-typing run은 이 branch를 모르는 이전 decoder가 task 이름으로 거절함
 - **schemaVersion을 올림** — field 삭제 · 이름 · 타입 변경, 같은 field의 뜻 변경(분모 · 단위 · availability 규칙), 필수 field 추가
 - **모르는 schemaVersion** — Go와 DevHub decoder 모두 읽지 않고 버전을 말하며 멈춤
 - **읽는 쪽의 엄격함** — Go는 모르는 field 거절이라 비교는 한 build로. DevHub decoder(`apps/devhub/src/lib/evaluations/decode.ts`)는 필수 field만 검사
@@ -567,7 +595,7 @@ ANTHROPIC_API_KEY=... pnpm eval run --dataset <name|path> --variant anthropic:<m
 - **종료 코드** — 0 정상 · 2 usage · 3 불완전(partial · 검증 실패 · preflight · 비교 불가) · 4 gate 실패. `go run`은 코드를 보존하지 않을 수 있어 gate는 빌드한 바이너리로
 - **설정 파일 없는 variant** — `<공급자>:<model>`은 production 지시 그대로인 manifest를 즉석 생성. `<설정>@…`은 실험 설정을 얹음. 그 밖은 파일 이름. 규칙은 `evaluation.VariantRef`(`ref.go`). `retry`는 저장된 `ref`로 같은 variant 재생성
 - **replay** — `predictions/*.jsonl` 기록만 읽음. dataset 정답에서 예측을 만들지 않음
-- **`api:eval-check`** — offline Go 테스트 + sample 3개 `validate`. 모델 호출 없음
+- **`api:eval-check`** — offline Go 테스트 + sample 5개 `validate`. 모델 호출 없음
 - **`api:test` input** — `tools/evals`의 `datasets/**` · `variants/**` · `experiments/**` · `predictions/**` 포함, `results/**` 제외
 - **key** — flag로 받지 않고 어디에도 출력하지 않음
 
@@ -600,7 +628,7 @@ ANTHROPIC_API_KEY=... pnpm eval run --dataset <name|path> --variant anthropic:<m
 
 MVP 밖, 순서 미정. fine-tuning · CI paid eval · 실제 행동 실행 E2E 포함.
 
-- **OCR · 번역 adapter** — production adapter가 생기면 `Classifier`처럼 인터페이스로 연결. 그전엔 흉내 내지 않음
+- **OCR · 번역 · 유형 판단 adapter** — production `Act` · `TypeImage`를 live로 부르는 adapter가 생기면 `Classifier`처럼 인터페이스로 연결. 그전엔 replay만이고 흉내 내지 않음
 - **번역 의미 평가** — BLEU · chrF · semantic similarity · judge 없음
 - **Unicode NFC(text v2)** — `golang.org/x/text` 직접 import는 dependency 승인 대상
 - **비용 환산** — 모델별 가격표가 생기면 `cost.amount` 채움. 계단식 이득도 그때 비용으로 비교
